@@ -26,6 +26,7 @@ import { fitsBrand, rankForAudience } from '@/lib/insights/brandFit';
 import { feedPage, feedPageSize, groupByDay, mobileFeedPageSize } from '@/lib/insights/feed';
 import { getRecentFeed } from '@/lib/insights/live';
 import { getTrending } from '@/lib/insights/trending';
+import { rankWithPinterest } from '@/lib/sources/pinterest/display';
 import type { StoredCard } from '@/lib/insights/store';
 import { sources, type Verdict } from '@/lib/insights/types';
 import { headerAccount } from '@/lib/headerAccount';
@@ -93,13 +94,18 @@ async function Beranda({ searchParams, user }: { searchParams: SearchParams; use
   const feed = await getRecentFeed(supabase, { time, quiet: siklus === 'sepi' });
   // After the feed, so the first visit of the day reads the charts its cycle just stored
   const trending = await getTrending(feed.date);
-  // Guests get Tier-1 sources only (BR-4), without Open Food Facts, PubMed or football
-  // lines: RLS hides stored ones, and today's cards may still carry theirs from memory
+  // Guests get Tier-1 sources only (BR-4), without Open Food Facts, PubMed, football
+  // or Pinterest data: RLS hides stored ones, and today's cards may still carry theirs from memory
   const allCards = flavour
     ? feed.cards
     : feed.cards
         .filter((card) => sources[card.insight.source].tier === 1)
-        .map(({ insight: { offContext: _offContext, pubmedContext: _pubmedContext, footballContext: _footballContext, ...insight }, ...card }) => ({ ...card, insight }));
+        .map(
+          ({
+            insight: { offContext: _offContext, pubmedContext: _pubmedContext, footballContext: _footballContext, pinterestSignal: _pinterestSignal, ...insight },
+            ...card
+          }) => ({ ...card, insight }),
+        );
 
   // Signed-in users open on the cards for their brand; guests and profiles
   // without a category keep the whole feed. Nothing fitting falls back to all
@@ -108,9 +114,11 @@ async function Beranda({ searchParams, user }: { searchParams: SearchParams; use
   const brandCards = brand ? allCards.filter((card) => fitsBrand(card.insight, brand.id)) : [];
   const wantsAll = tampil === 'semua';
   const scoped = Boolean(brand) && !wantsAll && brandCards.length > 0;
-  // Then those reaching the brand's target market first, within each day and verdict
   const targetMarket = profile?.target_market;
-  const viewCards = scoped ? brandCards : allCards;
+  // Signed-in only, within each day and verdict: cards with a Pinterest weight
+  // first, then those reaching the brand's target market ahead of the rest.
+  // The stored order, which guests see, never changes (BR-4)
+  const viewCards = flavour ? rankWithPinterest(scoped ? brandCards : allCards) : allCards;
   const cards = flavour && isAudienceMarket(targetMarket) ? rankForAudience(viewCards, targetMarket) : viewCards;
 
   const isToday = (card: StoredCard) => card.cycleDate === feed.date;

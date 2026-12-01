@@ -225,6 +225,69 @@ Checklist before `SOURCE_FOOTBALLDATA_ENABLED=true`:
 - [x] `20261124110000_football_data.sql` applied 24 Nov 2026 (in the migration history as `football_data`); checked: anon and authenticated have no access to `sports_cache` or the three functions, the service role has; the source check allows `footballdata`; a test competition stored, read back and purged (all three tables empty after)
 - [x] Fork secret `FOOTBALLDATA_API_TOKEN` and variable `SOURCE_FOOTBALLDATA_ENABLED=true` set; `SOURCE_FOOTBALLDATA_ENABLED=true` in Vercel Production (24 Nov 2026)
 
+### Pinterest Trends (built 30 Nov 2026, off; region Malaysia)
+
+Pinterest Trends API as a weighting signal for cards the cycle already picked from Tier 1 sources, per the Pinterest integration brief. Read-only, Elias's own app credentials, scope `user_accounts:read` only. It never makes a card, never reaches the guest feed (BR-4) and isn't a `SourceId`, so no picker or filter can list it (BR-5, AR-1). All flags are off: `SOURCE_PINTEREST_ENABLED` and `PINTEREST_KEYWORDS_IN_CARDS` default to false, and `PINTEREST_INTEGRATION_LIVE` (`src/lib/legal.ts`) stays false. Manual steps: `docs/pinterest-runbook.md`.
+
+- **API facts.** Checked against Pinterest's OpenAPI description v5.32.0 (github.com/pinterest/api-description, updated 19 Nov 2026):
+  - Trend types: `growing`, `monthly`, `yearly`, `seasonal`.
+  - 24 lowercase interests. There is no single `fashion` interest: Pinterest has `womens_fashion`, `mens_fashion` and `childrens_fashion`.
+  - Fields: `trends[]` with `keyword`, `pct_growth_wow`, `pct_growth_mom` and `pct_growth_yoy` (integers, capped at 10001), and `time_series`, an object of week-end date to 0–100, not an array.
+  - Auth: the Trends endpoint lists `user_accounts:read`. Token answers carry `refresh_token_expires_in` or `refresh_token_expires_at`.
+  - Regions: 28 are listed, and **Indonesia (`ID`) is not one of them**. The live API rejected `ID` on 30 Nov 2026 with HTTP 400, and the 28 regions it accepts match the spec exactly (`docs/pinterest-verification.md`).
+  - Decided 30 Nov 2026: Elias reads **Malaysia (`MY`)**, the nearest market. The API has no global region. Every card text names the region ("…di Pinterest Malaysia…", "…data Pinterest Trends Malaysia…") and never implies Indonesia (BR-5, AR-1).
+- **Adapter (DS-1).** `src/lib/sources/pinterest/` is the only code that reads a Pinterest answer.
+  - `adapter.ts`: client, normaliser and weighing.
+  - `auth.ts`: OAuth, AES-256-GCM token encryption, and the locked refresh.
+  - `config.ts`: flags, settings and the verified enums.
+  - `interestMap.ts`: brand categories to interests, curated in code. The content team owns the final list. `politics` maps to nothing and nothing maps to `animals`.
+  - `display.ts`: what a card shows.
+  - `context.ts`: the cycle glue.
+- **Requests.** Only region, trend type `growing`, `interests` and `limit` 50: never a brand (DM-5).
+  - The cycle makes one call per interest that today's cards need: at most 20, because 20 interests are mapped.
+  - Calls are spaced to `PINTEREST_RPS` (2) and counted against `PINTEREST_DAILY_REQUEST_CAP` (800, under the Trial limit of 1,000) per WIB day and server instance. The source stays off if a cycle could exceed the cap.
+  - 5xx, timeouts and 429 are retried with backoff, and 429 waits its Retry-After, up to 30 s.
+  - 401 and 403 are never retried: they mark the source unavailable and raise the operator alert.
+  - The whole step has 45 s. Any failure leaves the cycle running without Pinterest.
+- **Where it runs.** Only inside the cycle's generation step (`src/lib/insights/live.ts`), after the trends model has picked the cards. That is once per WIB day, plus a failed cycle's retry. Never on a later visit, a card open, a detail view or Arsip (BR-6). Decided 30 Nov 2026: this counts as "the scheduled job", since Elias has no scheduler.
+  - On a deployment (`VERCEL_ENV` set) nothing is read while `PINTEREST_INTEGRATION_LIVE` is false, because the privacy policy says Elias reads no Pinterest data.
+- **Weighing.** A card matches a keyword when one of its tags and the keyword contain each other as whole words. It uses tags only, never the claim's text, and generic tags (tren, viral, indonesia…) never match.
+  - The minimum signal is month-over-month growth of at least 25% and a latest weekly volume of at least 20 out of 100.
+  - Score = MoM ÷ 200, clamped to 0.01–1.
+  - Signed-in feeds put weighted cards first within each day and verdict (`rankWithPinterest`), before the target-market ordering. The stored order, which guests see, never changes.
+- **`PINTEREST_KEYWORDS_IN_CARDS=false` (default).** The keyword, its growth figures and the answer exist only in memory during the cycle and are dropped when it ends. The model never sees them.
+  - Each weighted card stores one row in `insight_pinterest`: `insight_id`, Elias's score, and a null `line`. Nothing else.
+  - The card, its detail and Arsip carry no Pinterest text.
+  - With the integration live, the card's sources say "Urutan tren ini juga mempertimbangkan data Pinterest Trends. Elias tidak berafiliasi dengan Pinterest."
+- **`PINTEREST_KEYWORDS_IN_CARDS=true`.** The row also gets one sentence composed in code, number first: "Pencarian kebaya modern di Pinterest Malaysia naik 120% dibanding bulan sebelumnya." The keyword is plain text, never quoted, with symbols dropped.
+  - The sentence is passed to the role calls with a rule: name Pinterest and the region, never Indonesia unless the line says so.
+  - It shows under "Mengapa penting" only while the integration is live.
+  - Turning the flag off hides sentences already stored when they are read.
+- **Tokens** (`20261130090000_pinterest.sql`, not applied yet).
+  - Storage: one encrypted row in `pinterest_auth.oauth_token`, server only through `pinterest_token_*` functions. No user or brand id.
+  - Refresh:
+    - The cycle refreshes the token when it has under 5 days left.
+    - `.github/workflows/pinterest-token-refresh.yml` runs weekly (Mondays 08:00 WIB, on the fork, while the flag is on) and refreshes under 10 days left.
+    - A refresh takes the row lock, then writes both new tokens in one update that releases it.
+    - A failed or partial refresh keeps the old pair, marks the source unavailable and fails the run, which emails the owner. That is the operator alert; Elias had no alert mechanism.
+  - First pair: `npm run pinterest:oauth`, a local script, not a route (NV-1). It prints only expiry times.
+- **Tests.** `npm run test:pinterest` covers the brief's 14 acceptance criteria, including a client-bundle grep after `next build`.
+  - `npm run test:legal` now lets `src/lib/sources/pinterest/` and its wiring name Pinterest. The card may show it only through `display.ts` behind `PINTEREST_INTEGRATION_LIVE`.
+- **Not verified.** `claude/data-sources-per-category.md`, named in the brief, isn't in the repository or Downloads, so the interest list came from the brief itself.
+- **Dry run, 30 Nov 2026** (`npm run pinterest:dry-run`, writes nothing): 16 calls for the day's 10 stored cards, and **0 cards matched** a growing Malaysian keyword. Two were politics (no interest); the rest were Indonesia-specific (tax office, police hearing, 2027 holidays, dangdut) or not growing in Malaysia (iPhone 17, club football). Run it on a few more days before switching on: if matches stay near zero, Pinterest adds nothing to Elias.
+
+Checklist before any Pinterest flag or `PINTEREST_INTEGRATION_LIVE` is turned on:
+- [x] Trial access approved for elias-app; app id and secret in `.env.local` (30 Nov 2026). Still needed on the fork's secrets
+- [x] `20261130090000_pinterest.sql` applied by the product owner (30 Nov 2026). Checked: anon and authenticated have no use of `pinterest_auth`, can't execute the six `pinterest_token_*` functions and can't write `insight_pinterest`; the service role can; RLS on both tables; the one policy lets signed-in users read
+- [x] OAuth bootstrap completed (30 Nov 2026): token stored encrypted, scope `user_accounts:read`, access until 30 Dec 2026, refresh until 29 Jan 2027. The registered redirect is `http://localhost:8085` without a trailing slash (with one, Pinterest refused it). A Malaysia call with the stored token answered 200
+- [x] Region settled: `ID` rejected live; Malaysia (`MY`) chosen (30 Nov 2026)
+- [ ] Dry runs on several days show cards actually matching Malaysian keywords (0 of 10 on 30 Nov 2026)
+- [ ] Pinterest support has answered the open point on short-lived caching and on a trending topic appearing inside Elias's stored recommendations. Without a yes, `PINTEREST_KEYWORDS_IN_CARDS` stays false, and privacy section 6 is reworded to "used only transiently, never in stored cards"
+- [ ] Interest map reviewed by the content team
+- [ ] One local cycle with `SOURCE_PINTEREST_ENABLED=true` (runbook step 6): calls logged, `insight_pinterest` holding scores only
+- [ ] Legal pages in sync: `PINTEREST_INTEGRATION_LIVE = true` in the same deploy that sets `SOURCE_PINTEREST_ENABLED=true`, with `/privasi`, `/syarat` and `/en/privacy` section 6 matching what the code does, and the effective date moved
+- [ ] Fork: secrets `PINTEREST_APP_SECRET`, `PINTEREST_TOKEN_ENCRYPTION_KEY`; vars `PINTEREST_APP_ID`, `SOURCE_PINTEREST_ENABLED`
+
 ## MVP 5a — Live role-tailored analysis (OpenRouter free tier)
 
 - [x] `POST /api/elias/insight` with `{ brandContext, trendTopic, userRole }`; signed-in only, brand id must be the caller's

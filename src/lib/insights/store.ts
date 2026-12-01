@@ -3,6 +3,8 @@ import { creativeRoleLabels, type CreativeRole } from '../creativeRoles';
 import { daysBefore } from '../dates';
 import { isBrandCategory } from '../brandCategories';
 import { createAdminClient } from '../supabase/admin';
+import { describeError, isTransient } from '../supabase/describeError';
+import { pinterestRows } from '../sources/pinterest/display';
 import { isAudienceMarket } from '../targetMarkets';
 import { sources, type Evidence, type Insight, type SourceId, type Verdict } from './types';
 
@@ -94,6 +96,9 @@ const WIKIPEDIA_MIGRATION = '20261119090000_insight_wikipedia_source.sql';
 // And "github" until 20261119120000_insight_github_source.sql, under Google Trends too
 const GITHUB_MIGRATION = '20261119120000_insight_github_source.sql';
 const checkViolation = (error: { code?: string } | null) => error?.code === '23514';
+// Saving the day's cycle row: three tries, 1.5 s then 3 s apart
+const SAVE_ATTEMPTS = 3;
+const SAVE_RETRY_MS = 1_500;
 // Open Food Facts lines live apart from the cards, readable by signed-in users
 // only (BR-4); until 20261124090000_open_food_facts.sql is applied there are none
 const OFF_MIGRATION = '20261124090000_open_food_facts.sql';
@@ -138,6 +143,26 @@ async function readEvidenceContext(supabase: SupabaseClient, ids: string[]): Pro
   return lines;
 }
 
+// Pinterest weights likewise, one row per card, until 20261130090000_pinterest.sql is applied
+const PINTEREST_MIGRATION = '20261130090000_pinterest.sql';
+
+type PinterestRow = { insight_id: string; score: number; line: string | null };
+
+/**
+ * The Pinterest weights of these cards; RLS answers guests with none. A stored
+ * sentence is dropped while PINTEREST_KEYWORDS_IN_CARDS isn't true, so
+ * switching it off hides the ones already saved.
+ */
+async function readPinterestSignals(supabase: SupabaseClient, ids: string[]): Promise<Map<string, NonNullable<Insight['pinterestSignal']>>> {
+  if (!ids.length) return new Map();
+  const { data, error } = await supabase.from('insight_pinterest').select('insight_id, score, line').in('insight_id', ids).returns<PinterestRow[]>();
+  if (error && !missingTable(error)) console.error('Insight store: reading Pinterest weights failed', error.message);
+  const keywords = process.env.PINTEREST_KEYWORDS_IN_CARDS === 'true';
+  return new Map(
+    (data ?? []).map((row) => [row.insight_id, keywords && row.line ? { score: row.score, line: row.line } : { score: row.score }]),
+  );
+}
+
 function readCards(supabase: SupabaseClient, from: string, columns: string) {
   return supabase
     .from('insights')
@@ -167,9 +192,15 @@ export async function readWindow(supabase: SupabaseClient, today: string): Promi
     console.warn(`Insight store: the persona tag columns are missing; apply ${TAGS_MIGRATION}`);
     cards = await readCards(supabase, from, cardColumns);
   }
-  if (cycles.error || cards.error) console.error('Insight store: read failed', cycles.error ?? cards.error);
+  if (cycles.error || cards.error) {
+    console.error('Insight store: read failed', describeError(cycles.error ?? cards.error, cycles.error ? cycles.status : cards.status));
+  }
   const ids = (cards.data ?? []).map((row) => row.id);
-  const [off, evidence] = await Promise.all([readOffContext(supabase, ids), readEvidenceContext(supabase, ids)]);
+  const [off, evidence, pinterest] = await Promise.all([
+    readOffContext(supabase, ids),
+    readEvidenceContext(supabase, ids),
+    readPinterestSignals(supabase, ids),
+  ]);
 
   return {
     cycleDates: new Set((cycles.data ?? []).map((row) => row.cycle_date as string)),
@@ -179,10 +210,17 @@ export async function readWindow(supabase: SupabaseClient, today: string): Promi
       const offContext = off.get(row.id);
       const pubmedContext = evidence.pubmed.get(row.id);
       const footballContext = evidence.footballdata.get(row.id);
+      const pinterestSignal = pinterest.get(row.id);
       return [
         {
           cycleDate: row.cycle_date,
-          insight: { ...insight, ...(offContext && { offContext }), ...(pubmedContext && { pubmedContext }), ...(footballContext && { footballContext }) },
+          insight: {
+            ...insight,
+            ...(offContext && { offContext }),
+            ...(pubmedContext && { pubmedContext }),
+            ...(footballContext && { footballContext }),
+            ...(pinterestSignal && { pinterestSignal }),
+          },
         },
       ];
     }),
@@ -192,6 +230,8 @@ export async function readWindow(supabase: SupabaseClient, today: string): Promi
 /**
  * Saves a generated day once. If another server instance already saved this
  * day, its cycle wins and these cards are dropped, so the feed never doubles.
+ * A temporary failure is retried; a day that still isn't saved stays in this
+ * instance's memory, and the next visit tries again.
  */
 export async function saveCycle(date: string, insights: Insight[]): Promise<void> {
   const admin = createAdminClient();
@@ -200,15 +240,37 @@ export async function saveCycle(date: string, insights: Insight[]): Promise<void
     return;
   }
 
-  const { data: created, error } = await admin
-    .from('insight_cycles')
-    .upsert({ cycle_date: date }, { onConflict: 'cycle_date', ignoreDuplicates: true })
-    .select('cycle_date');
-  if (error) {
-    console.error('Insight store: saving the cycle failed', error);
-    return;
+  // The cycle row is safe to send again (an existing one is left alone), so a
+  // request that got no answer, timed out or hit a server error is retried
+  // instead of leaving the day in this instance's memory only
+  let created: { cycle_date: string }[] | null = null;
+  let retried = false;
+  for (let attempt = 1; ; attempt++) {
+    const result = await admin
+      .from('insight_cycles')
+      .upsert({ cycle_date: date }, { onConflict: 'cycle_date', ignoreDuplicates: true })
+      .select('cycle_date');
+    if (!result.error) {
+      created = result.data;
+      break;
+    }
+    const retry = attempt < SAVE_ATTEMPTS && isTransient(result.error, result.status);
+    console.error(
+      `Insight store: saving the cycle failed (attempt ${attempt} of ${SAVE_ATTEMPTS}${retry ? ', retrying' : ''})`,
+      describeError(result.error, result.status),
+    );
+    if (!retry) return;
+    retried = true;
+    await new Promise((resolve) => setTimeout(resolve, attempt * SAVE_RETRY_MS));
   }
-  if (!created?.length || !insights.length) return;
+  if (!insights.length) return;
+  if (!created?.length) {
+    // Another instance saved this day first, unless a failed attempt above
+    // created the row and only its answer was lost: then the day has no cards yet
+    if (!retried) return;
+    const { count, error: countError } = await admin.from('insights').select('id', { count: 'exact', head: true }).eq('cycle_date', date);
+    if (countError || count) return;
+  }
 
   const rows = insights.map((insight, position) => ({
     id: insight.id,
@@ -257,7 +319,7 @@ export async function saveCycle(date: string, insights: Insight[]): Promise<void
     ({ error: cardsError } = await insertCards(sourced));
   }
   if (cardsError) {
-    console.error('Insight store: saving the cards failed', cardsError);
+    console.error('Insight store: saving the cards failed', describeError(cardsError));
     // A cycle row without its cards would read as a quiet day; drop it so the day is generated again
     await admin.from('insight_cycles').delete().eq('cycle_date', date);
     return;
@@ -290,5 +352,13 @@ export async function saveCycle(date: string, insights: Insight[]): Promise<void
     const { error } = await admin.from('insight_evidence_context').insert(rows);
     if (missingTable(error) || checkViolation(error)) console.warn(`Insight store: saving cards without their ${label} lines; apply ${migration}`);
     else if (error) console.error(`Insight store: saving ${label} lines failed`, error.message);
+  }
+
+  // Elias's Pinterest weight per card, and a sentence only when one was kept (../sources/pinterest/context)
+  const pinterest = pinterestRows(insights);
+  if (pinterest.length) {
+    const { error } = await admin.from('insight_pinterest').insert(pinterest);
+    if (missingTable(error)) console.warn(`Insight store: saving cards without their Pinterest weights; apply ${PINTEREST_MIGRATION}`);
+    else if (error) console.error('Insight store: saving Pinterest weights failed', error.message);
   }
 }

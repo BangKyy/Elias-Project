@@ -100,6 +100,13 @@ export type Insight = {
    * Signed-in users only (BR-4)
    */
   footballContext?: { line: string; fetchedAt: string };
+  /**
+   * Elias's own weight from a matching Pinterest Trends keyword
+   * (../sources/pinterest/context), and one sentence only while
+   * PINTEREST_KEYWORDS_IN_CARDS is true. Never a Pinterest keyword otherwise.
+   * Signed-in users only (BR-4)
+   */
+  pinterestSignal?: { score: number; line?: string };
 };
 
 /** One bounded batch of cards; the feed only changes when a new cycle runs (BR-1). */

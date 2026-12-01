@@ -12,7 +12,16 @@
     "test:football": "node --experimental-strip-types --no-warnings --test scripts/football.test.mjs",
     "football:refresh": "node scripts/football-refresh.mjs",
     "test:legal": "node --test scripts/legal.test.mjs",
-    "test:legal-pages": "node --test scripts/legal.pages.test.mjs"
+    "test:legal-pages": "node --test scripts/legal.pages.test.mjs",
+    "test:store": "node --experimental-strip-types --no-warnings --test scripts/store.test.mjs",
+    "test:pinterest": "node --experimental-strip-types --no-warnings --test scripts/pinterest.test.mjs",
+    "pinterest:oauth": "node --experimental-strip-types --no-warnings --env-file=.env.local scripts/pinterest-oauth.mjs",
+    "pinterest:check": "node --experimental-strip-types --no-warnings --env-file=.env.local scripts/pinterest-check.mjs",
+    "pinterest:token-refresh": "node --experimental-strip-types --no-warnings --env-file=.env.local scripts/pinterest-token-refresh.mjs",
+    "pinterest:dry-run": "node --experimental-strip-types --no-warnings --env-file=.env.local scripts/pinterest-dry-run.mjs",
+    "pinterest-verify:oauth": "node scripts/pinterest-verify/oauth.mjs",
+    "pinterest-verify:run": "node scripts/pinterest-verify/verify.mjs",
+    "test:pinterest-verify": "node --test scripts/pinterest-verify/verify.test.mjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

@@ -1,0 +1,53 @@
+# Pinterest token check, weekly (docs/pinterest-runbook.md). Refreshes
+# Elias's own access token when it has under 10 days left, saving the new
+# access and refresh tokens together. A failure fails the run, which emails
+# the repository owner: that is the operator alert. While
+# SOURCE_PINTEREST_ENABLED isn't "true" nothing runs on schedule, and a
+# manual run calls nothing.
+#
+# Repository settings it needs:
+#   secrets.PINTEREST_APP_SECRET            the Pinterest app secret
+#   secrets.PINTEREST_TOKEN_ENCRYPTION_KEY  the key the tokens are encrypted with
+#   secrets.SUPABASE_SECRET_KEY             the project's secret key
+#   vars.PINTEREST_APP_ID                   the Pinterest app id
+#   vars.NEXT_PUBLIC_SUPABASE_URL           the project URL
+#   vars.SOURCE_PINTEREST_ENABLED           "true" to run on schedule
+
+name: Pinterest token refresh
+
+on:
+  schedule:
+    # Mondays 08:00 WIB
+    - cron: '0 1 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pinterest-token-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.event_name == 'workflow_dispatch' || vars.SOURCE_PINTEREST_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Test the Pinterest integration
+        run: npm run test:pinterest
+      - name: Check and refresh the token
+        run: node --experimental-strip-types --no-warnings scripts/pinterest-token-refresh.mjs
+        env:
+          SOURCE_PINTEREST_ENABLED: ${{ vars.SOURCE_PINTEREST_ENABLED }}
+          PINTEREST_APP_ID: ${{ vars.PINTEREST_APP_ID }}
+          PINTEREST_APP_SECRET: ${{ secrets.PINTEREST_APP_SECRET }}
+          PINTEREST_TOKEN_ENCRYPTION_KEY: ${{ secrets.PINTEREST_TOKEN_ENCRYPTION_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}

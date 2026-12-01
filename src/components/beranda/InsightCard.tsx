@@ -1,9 +1,12 @@
-import { Barcode, BookOpenText, Clock, LockSimple, SoccerBall } from '@phosphor-icons/react/dist/ssr';
+import { Barcode, BookOpenText, ChartLineUp, Clock, LockSimple, SoccerBall } from '@phosphor-icons/react/dist/ssr';
 import { archetypeDirections } from '@/lib/archetypes';
 import { creativeRoleLabels, type CreativeRole } from '@/lib/creativeRoles';
 import { formatDate } from '@/lib/dates';
 import type { BrandContext } from '@/lib/elias/types';
 import { cardSources, sources, type Evidence, type Insight } from '@/lib/insights/types';
+import { PINTEREST_INTEGRATION_LIVE } from '@/lib/legal';
+import { readPinterestConfig } from '@/lib/sources/pinterest/config';
+import { pinterestAttribution, pinterestLine } from '@/lib/sources/pinterest/display';
 import MotionText from '../motion/MotionText';
 import ScrollReveal from '../motion/ScrollReveal';
 import EliasTrendCard from './EliasTrendCard';
@@ -106,6 +109,13 @@ export default function InsightCard({ insight, flavour }: { insight: Insight; fl
                 {insight.footballContext.line}
               </p>
             )}
+            {/* Elias's own sentence, only while PINTEREST_KEYWORDS_IN_CARDS kept one and the integration is live */}
+            {flavour && pinterestLine(insight, PINTEREST_INTEGRATION_LIVE) && (
+              <p className="flex items-start gap-1.5 text-sm text-neutral-700">
+                <ChartLineUp size={16} aria-hidden className="mt-0.5 shrink-0 text-gray-600" />
+                {pinterestLine(insight, PINTEREST_INTEGRATION_LIVE)}
+              </p>
+            )}
           </section>
 
           {insight.evidence && insight.evidence.length > 0 && (
@@ -153,6 +163,12 @@ export default function InsightCard({ insight, flavour }: { insight: Insight; fl
                   <a href="https://www.football-data.org" target="_blank" rel="noopener noreferrer" className="underline hover:text-primary">
                     Football data provided by the Football-Data.org API
                   </a>
+                </p>
+              )}
+              {/* Only when the integration is live and this card used a Pinterest signal: plain text, no logo, no endorsement (BR-5) */}
+              {flavour && pinterestAttribution(insight, PINTEREST_INTEGRATION_LIVE, readPinterestConfig(process.env).regionName) && (
+                <p className="mt-2.5 text-xs text-gray-600">
+                  {pinterestAttribution(insight, PINTEREST_INTEGRATION_LIVE, readPinterestConfig(process.env).regionName)}
                 </p>
               )}
             </EvidenceSection>

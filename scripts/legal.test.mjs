@@ -65,8 +65,18 @@ test('the English policy copy lives only in its own module (LN-1)', () => {
   }
 });
 
-test('Pinterest is named only on the legal pages: no source picker, card or detail (BR-5)', () => {
+test('Pinterest is named only on the legal pages and by its integration: no source picker, and a card only once it is live (BR-5)', () => {
   const legal = [legalConfig, 'src/components/legal/LegalPage.tsx', 'src/components/legal/privacyContent.tsx', 'src/components/legal/termsContent.tsx', 'src/components/legal/privacyEnContent.tsx'];
-  const naming = files('src').filter((path) => !legal.includes(rel(path)) && /pinterest/i.test(withoutComments(read(path)))).map(rel);
+  // The adapter (src/lib/sources/pinterest/) and the code that wires it into the cycle, the store and the card
+  const integration = (path) => rel(path).startsWith('src/lib/sources/pinterest/');
+  const wiring = ['src/lib/insights/live.ts', 'src/lib/insights/store.ts', 'src/lib/insights/types.ts', 'src/app/page.tsx', 'src/components/beranda/InsightCard.tsx'];
+  const naming = files('src')
+    .filter((path) => !legal.includes(rel(path)) && !integration(path) && !wiring.includes(rel(path)) && /pinterest/i.test(withoutComments(read(path))))
+    .map(rel);
   assert.deepEqual(naming, []);
+  // The card shows Pinterest only through ./display, behind PINTEREST_INTEGRATION_LIVE
+  const card = read(join(root, 'src/components/beranda/InsightCard.tsx'));
+  const calls = [...card.matchAll(/pinterest(?:Attribution|Line)\(([^)]*)\)/g)];
+  assert.ok(calls.length > 0);
+  for (const [, args] of calls) assert.match(args, /PINTEREST_INTEGRATION_LIVE/);
 });
