@@ -31,7 +31,7 @@ export default async function NewChatPage({ searchParams }: { searchParams: Prom
   const stored = await readCard(supabase, insightId);
 
   return (
-    <AppShell userId={user?.id ?? null} account={await headerAccount(supabase, user)} backdrop={<BerandaBackdrop topGlow={false} />}>
+    <AppShell userId={user?.id ?? null} account={await headerAccount(supabase, user)} backdrop={<BerandaBackdrop topGlow={false} />} footer={false}>
       <ChatView
         threadId={null}
         insightId={insightId}

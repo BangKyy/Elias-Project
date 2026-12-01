@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, ThumbsDown, ThumbsUp } from '@phosphor-icons/react';
 import { chatFeedbackReasons, type ChatFeedbackReason, type ChatRating } from '@/lib/chatFeature';
+import { useCopy } from './useCopy';
 
 type ReplyActionsProps = {
   /** The reply's text, for copying */
@@ -19,8 +19,6 @@ const thumbs = [
 ] as const;
 
 const iconButton = 'rounded-[4px] p-1 transition-colors';
-// How long "Tersalin" stays before the copy icon comes back
-const COPIED_MS = 2000;
 
 /**
  * Under one of Elias's replies: copy it, and rate it (docs/MVP.md, Chat
@@ -28,22 +26,7 @@ const COPIED_MS = 2000;
  * down offers an optional reason. Nothing here reaches the model.
  */
 export default function ReplyActions({ content, rating, reason, onRate }: ReplyActionsProps) {
-  const [copied, setCopied] = useState<'done' | 'failed' | null>(null);
-  const timer = useRef<number>(undefined);
-
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(content);
-      setCopied('done');
-    } catch {
-      // No clipboard access, e.g. permission denied or an insecure context
-      setCopied('failed');
-    }
-    clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setCopied(null), COPIED_MS);
-  }
+  const { copied, copy } = useCopy(content);
 
   return (
     <div className="mt-1 flex flex-col gap-2">
@@ -55,7 +38,7 @@ export default function ReplyActions({ content, rating, reason, onRate }: ReplyA
           title={copied === 'done' ? 'Tersalin' : 'Salin balasan'}
           className={`${iconButton} ${copied === 'done' ? 'text-primary' : 'text-gray-400 hover:text-paper'}`}
         >
-          {copied === 'done' ? <Check size={16} weight="bold" aria-hidden /> : <Copy size={16} aria-hidden />}
+          {copied === 'done' ? <Check size={18} weight="bold" aria-hidden /> : <Copy size={18} aria-hidden />}
         </button>
         {onRate &&
           thumbs.map(({ value, label, Icon }) => {
@@ -70,7 +53,7 @@ export default function ReplyActions({ content, rating, reason, onRate }: ReplyA
                 onClick={() => onRate(chosen ? null : value, null)}
                 className={`${iconButton} ${chosen ? 'text-primary' : 'text-gray-400 hover:text-paper'}`}
               >
-                <Icon size={16} weight={chosen ? 'fill' : 'regular'} aria-hidden />
+                <Icon size={18} weight={chosen ? 'fill' : 'regular'} aria-hidden />
               </button>
             );
           })}

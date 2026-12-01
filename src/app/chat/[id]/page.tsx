@@ -31,7 +31,7 @@ export default async function ChatThreadPage({ params }: { params: Promise<{ id:
   if (!thread) notFound();
 
   return (
-    <AppShell userId={user?.id ?? null} account={await headerAccount(supabase, user)} backdrop={<BerandaBackdrop topGlow={false} />}>
+    <AppShell userId={user?.id ?? null} account={await headerAccount(supabase, user)} backdrop={<BerandaBackdrop topGlow={false} />} footer={false}>
       <ChatView
         threadId={thread.id}
         insightId={thread.card_snapshot.insightId}

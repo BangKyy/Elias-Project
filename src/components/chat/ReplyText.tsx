@@ -62,7 +62,7 @@ function Labelled({ text }: { text: string }) {
   );
 }
 
-/** The reply inside its bubble: the answer first and largest, then the details. */
+/** The reply inside its bubble: the answer first, in bold, then the details behind a thin line. */
 export default function ReplyText({ text }: { text: string }) {
   const blocks = replyBlocks(text);
   const first = blocks[0];
@@ -79,40 +79,47 @@ export default function ReplyText({ text }: { text: string }) {
       blocks.shift();
     }
   }
+  // The first sentence may have been the whole paragraph
+  const details = blocks.filter((block) => block.kind !== 'paragraph' || block.text.trim());
 
+  // Figma 540:18049: a 16px bold answer, then 14px details behind a 1px line
   return (
-    <div className="flex flex-col gap-3 break-words">
-      {lead && <p className="text-lg leading-snug font-semibold text-txt-white">{lead}</p>}
-      {blocks.map((block, i) => {
-        if (block.kind === 'paragraph') {
-          return (
-            <p key={i} className="text-md text-paper">
-              {/* Each line may open with its own label ("Slide 2: ...") */}
-              {block.text.split('\n').map((line, j) => (
-                <Fragment key={j}>
-                  {j > 0 && <br />}
-                  <Labelled text={line} />
-                </Fragment>
-              ))}
-            </p>
-          );
-        }
-        const List = block.kind === 'ordered' ? 'ol' : 'ul';
-        return (
-          <List key={i} className="flex flex-col gap-2 text-md text-paper">
-            {block.items.map((item, j) => (
-              <li key={j} className="flex gap-2.5">
-                <span aria-hidden className="mt-[3px] w-5 shrink-0 font-mono text-xs font-bold text-primary">
-                  {block.kind === 'ordered' ? `${j + 1}.` : '•'}
-                </span>
-                <span>
-                  <Labelled text={item} />
-                </span>
-              </li>
-            ))}
-          </List>
-        );
-      })}
+    <div className="flex flex-col gap-1 break-words">
+      {lead && <p className="text-md font-bold text-txt-white">{lead}</p>}
+      {details.length > 0 && (
+        <div className="flex flex-col gap-3 border-l border-txt-white pl-3">
+          {details.map((block, i) => {
+            if (block.kind === 'paragraph') {
+              return (
+                <p key={i} className="text-sm text-txt-white">
+                  {/* Each line may open with its own label ("Slide 2: ...") */}
+                  {block.text.split('\n').map((line, j) => (
+                    <Fragment key={j}>
+                      {j > 0 && <br />}
+                      <Labelled text={line} />
+                    </Fragment>
+                  ))}
+                </p>
+              );
+            }
+            const List = block.kind === 'ordered' ? 'ol' : 'ul';
+            return (
+              <List key={i} className="flex flex-col gap-2 text-sm text-txt-white">
+                {block.items.map((item, j) => (
+                  <li key={j} className="flex gap-2.5">
+                    <span aria-hidden className="mt-[2px] w-5 shrink-0 font-mono text-xs font-bold text-primary">
+                      {block.kind === 'ordered' ? `${j + 1}.` : '•'}
+                    </span>
+                    <span>
+                      <Labelled text={item} />
+                    </span>
+                  </li>
+                ))}
+              </List>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

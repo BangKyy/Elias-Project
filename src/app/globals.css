@@ -139,6 +139,29 @@
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
       center / 100% no-repeat;
   }
+
+  /* A slim scrollbar without the up and down arrow buttons (the chat prompt box) */
+  .scrollbar-quiet::-webkit-scrollbar {
+    width: 6px;
+  }
+  .scrollbar-quiet::-webkit-scrollbar-button {
+    display: none;
+    height: 0;
+  }
+  .scrollbar-quiet::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .scrollbar-quiet::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background: var(--color-disabled-surface);
+  }
+  /* Firefox has no ::-webkit-scrollbar: its thin scrollbar has no arrows either */
+  @supports not selector(::-webkit-scrollbar) {
+    .scrollbar-quiet {
+      scrollbar-width: thin;
+      scrollbar-color: var(--color-disabled-surface) transparent;
+    }
+  }
 }
 
 /* Hide animated elements until GSAP reveals them (skipped for reduced motion) */
@@ -218,5 +241,21 @@
 @keyframes caret-blink {
   50% {
     opacity: 0;
+  }
+}
+
+/*
+ * A scrolled chat conversation (src/components/chat/ChatView.tsx sets
+ * html[data-chat-scrolled]): from tablet up the header slides away so the
+ * trend card can take the top of the screen, and slides back on the way up.
+ * `translate`, not `transform`, so the header's intro animation can't override it.
+ */
+[data-shell] > header {
+  transition-property: translate, background-color, box-shadow, border-color;
+}
+@media (width >= 48rem) {
+  html[data-chat-scrolled] [data-shell] > header {
+    /* Past its own height, so its shadow goes too */
+    translate: 0 calc(-100% - 16px);
   }
 }
