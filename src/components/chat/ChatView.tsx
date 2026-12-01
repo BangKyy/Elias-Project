@@ -89,7 +89,9 @@ function useScrolledPastHeader() {
 function UserMessage({ content }: { content: string }) {
   const { copied, copy } = useCopy(content);
   return (
-    <li className="group relative w-full max-w-[500px] self-end">
+    // Mobile: pinned under the 72px header while Elias's reply to it scrolls by, until its group ends
+    // and the next question takes over; a strip of page colour above hides what passes behind
+    <div className="group relative w-full max-w-[500px] self-end max-md:sticky max-md:top-[84px] max-md:z-[4] max-md:before:absolute max-md:before:inset-x-0 max-md:before:-top-3 max-md:before:h-3 max-md:before:bg-bg-white">
       <div className={userBubble}>{content}</div>
       <button
         type="button"
@@ -98,14 +100,14 @@ function UserMessage({ content }: { content: string }) {
         title={copied === 'done' ? 'Tersalin' : 'Salin pesan'}
         className={`absolute top-full right-0 -mr-1 mt-1.5 rounded-[4px] p-1 transition-[opacity,color] duration-150 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 ${
           copied ? 'opacity-100' : 'opacity-0'
-        } ${copied === 'done' ? 'text-primary' : 'text-txt-black hover:text-primary'}`}
+        } ${copied === 'done' ? 'text-primary' : 'text-txt-black hover:text-primary'} max-md:bg-bg-white`}
       >
         {copied === 'done' ? <Check size={18} weight="bold" aria-hidden /> : <Copy size={18} aria-hidden />}
       </button>
       <span aria-live="polite" className="sr-only">
         {copied === 'done' ? 'Tersalin' : copied === 'failed' ? 'Gagal menyalin, salin manual.' : ''}
       </span>
-    </li>
+    </div>
   );
 }
 
@@ -175,6 +177,13 @@ export default function ChatView({ threadId, insightId, card, initialMessages, t
   const shown: ChatCard | null =
     card ?? (saved ? { title: saved.title, verdict: saved.verdict ?? null } : null);
   const used = messages.filter((message) => message.role === 'user').length;
+  // Each of the reader's questions with the replies that follow it, until the next question
+  const exchanges: { start: number; items: { message: ChatMessage; i: number }[] }[] = [];
+  messages.forEach((message, i) => {
+    const last = exchanges.at(-1);
+    if (message.role === 'user' || !last) exchanges.push({ start: i, items: [{ message, i }] });
+    else last.items.push({ message, i });
+  });
   const left = Math.max(threadLimit - used, 0);
   const canSend = draft.trim() !== '' && draft.length <= MESSAGE_MAX && left > 0 && !sending && shown !== null;
 
@@ -272,29 +281,34 @@ export default function ChatView({ threadId, insightId, card, initialMessages, t
         </div>
       </div>
 
+      {/* One group per question with Elias's replies to it: on mobile the question stays pinned while they scroll */}
       <ol aria-label="Percakapan" aria-live="polite" className={`${column} flex flex-col gap-8`}>
-        {messages.map((message, i) =>
-          message.role === 'user' ? (
-            <UserMessage key={i} content={message.content} />
-          ) : (
-            <li key={i} className={eliasBubble}>
-              <span className="text-xs font-bold text-primary uppercase">Elias AI</span>
-              <ReplyText text={message.content} />
-              <ReplyActions
-                content={message.content}
-                rating={message.rating}
-                reason={message.reason}
-                onRate={message.id === null ? undefined : (rating, reason) => rate(message.id!, rating, reason)}
-              />
-            </li>
-          ),
-        )}
-        {sending && (
-          <li className={`${eliasBubble} flex-row items-center gap-2 text-sm`}>
-            <CircleNotch size={16} weight="bold" aria-hidden className="shrink-0 text-primary motion-safe:animate-spin" />
-            Elias sedang menulis… model gratis kadang butuh sampai satu menit.
+        {exchanges.map(({ start, items }, g) => (
+          <li key={start} className="flex flex-col gap-8">
+            {items.map(({ message, i }) =>
+              message.role === 'user' ? (
+                <UserMessage key={i} content={message.content} />
+              ) : (
+                <div key={i} className={eliasBubble}>
+                  <span className="text-xs font-bold text-primary uppercase">Elias AI</span>
+                  <ReplyText text={message.content} />
+                  <ReplyActions
+                    content={message.content}
+                    rating={message.rating}
+                    reason={message.reason}
+                    onRate={message.id === null ? undefined : (rating, reason) => rate(message.id!, rating, reason)}
+                  />
+                </div>
+              ),
+            )}
+            {sending && g === exchanges.length - 1 && (
+              <div className={`${eliasBubble} flex-row items-center gap-2 text-sm`}>
+                <CircleNotch size={16} weight="bold" aria-hidden className="shrink-0 text-primary motion-safe:animate-spin" />
+                Elias sedang menulis… model gratis kadang butuh sampai satu menit.
+              </div>
+            )}
           </li>
-        )}
+        ))}
       </ol>
       {/* Scrolled to with room for the prompt box that covers the bottom of the screen */}
       <div ref={endRef} aria-hidden className="-mt-8 h-0 scroll-mb-48" />
