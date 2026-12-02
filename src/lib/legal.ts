@@ -21,7 +21,7 @@ export const LEGAL_CONTACT_EMAIL = 'sumurcreativenextsenta@gmail.com';
  * /cookies and /en/privacy. Change it whenever the Indonesian policy changes,
  * and keep the English page in step
  */
-export const LEGAL_EFFECTIVE_DATE = '26 November 2026';
+export const LEGAL_EFFECTIVE_DATE = '2 December 2026';
 
 /**
  * Whether Elias reads the Pinterest Trends API yet. Until it does, the legal

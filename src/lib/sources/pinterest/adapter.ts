@@ -196,8 +196,21 @@ export type CardTrend = { tags: string[]; brandCategories?: string[] };
 /** The best-matching keyword for one card, in memory only. */
 export type PinterestSignal = { score: number; topic: string; growth: PinterestTrend['growth'] };
 
-// Tags too generic to tie a card to a keyword
-const GENERIC_TAGS = new Set(['tren', 'trend', 'trending', 'viral', 'indonesia', 'video', 'konten', 'ide', 'cara', 'terbaru', 'baru', 'hari ini']);
+// Tags too generic to tie a card to a keyword: trend words, and the broad
+// category and format words of both languages. With English keywords (region
+// United States), a baju lebaran card's `fashion` tag met "mens winter
+// fashion" on 2 Dec 2026. Seasons and occasions (christmas, lebaran) stay:
+// they tie a card to a keyword
+const GENERIC_TAGS = new Set([
+  'tren', 'trend', 'trends', 'trending', 'viral', 'indonesia', 'video', 'konten', 'content', 'ide', 'ideas', 'idea', 'cara', 'tips',
+  'terbaru', 'baru', 'hari ini', 'aesthetic', 'inspo', 'inspiration', 'inspirasi',
+  'fashion', 'style', 'gaya', 'pakaian', 'outfit', 'outfits', 'baju', 'beauty', 'kecantikan', 'makeup', 'food', 'makanan', 'kuliner',
+  'resep', 'recipe', 'recipes', 'masakan', 'minuman', 'drink', 'drinks', 'travel', 'wisata', 'liburan', 'home', 'rumah', 'decor',
+  'dekorasi', 'interior', 'health', 'kesehatan', 'fitness', 'sport', 'sports', 'olahraga', 'teknologi', 'technology', 'tech',
+  'gadget', 'aksesori', 'accessories', 'otomotif', 'mobil', 'motor', 'musik', 'music', 'film', 'movie', 'movies', 'game', 'games',
+  'gaming', 'anak', 'kids', 'parenting', 'keluarga', 'family', 'gift', 'gifts', 'hadiah', 'wallpaper', 'art', 'seni', 'design',
+  'desain', 'edukasi', 'education', 'bisnis', 'business', 'keuangan', 'finance',
+]);
 
 const words = (text: string) => text.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const phraseIn = (phrase: string, text: string) => ` ${text} `.includes(` ${phrase} `);

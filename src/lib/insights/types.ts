@@ -101,6 +101,31 @@ export type Insight = {
    */
   footballContext?: { line: string; fetchedAt: string };
   /**
+   * One TMDB sentence on some Entertainment cards: the title's place on TMDB's
+   * worldwide weekly trending list, never an Indonesian audience
+   * (../sources/tmdb/context). Signed-in users only (BR-4)
+   */
+  tmdbContext?: { line: string; fetchedAt: string };
+  /**
+   * One Steam sentence on some game cards: concurrent players of a curated
+   * game, from Elias's own evening counts (../sources/steam/context).
+   * Signed-in users only (BR-4)
+   */
+  steamContext?: { line: string; fetchedAt: string };
+  /**
+   * One Hacker News sentence on some Technology cards: front-page rank and
+   * story counts for a curated topic, and the HN item page it cites
+   * (../sources/hn/context). Never Indonesian interest. Signed-in users only (BR-4)
+   */
+  hnContext?: { line: string; fetchedAt: string; link: string };
+  /**
+   * One OpenAlex sentence on some Education and Technology cards: works
+   * matching a curated topic over 12 months against the 12 before
+   * (../sources/openalex/context). Never quality, proof or Indonesian
+   * audience interest. Signed-in users only (BR-4)
+   */
+  openAlexContext?: { line: string; fetchedAt: string };
+  /**
    * Elias's own weight from a matching Pinterest Trends keyword
    * (../sources/pinterest/context), and one sentence only while
    * PINTEREST_KEYWORDS_IN_CARDS is true. Never a Pinterest keyword otherwise.

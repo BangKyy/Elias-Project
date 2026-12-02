@@ -6,9 +6,11 @@
 // pinterest/api-description, updated 19 Nov 2026), which developers.pinterest.com
 // renders: the regions, trend types and interests below are its enums as
 // written. Indonesia ("ID") is not among the regions, and the live API
-// rejected it on 30 Nov 2026 (docs/pinterest-verification.md), so Elias reads
-// Malaysia ("MY"): the nearest market, in a language close enough to
-// Indonesian for Pinterest keywords to meet Indonesian trend tags.
+// rejected it on 30 Nov 2026 (docs/pinterest-verification.md). Elias read
+// Malaysia ("MY"), the nearest market, until 2 Dec 2026, when the product
+// owner moved it to the United States ("US"), Pinterest's largest market;
+// its keywords are English, so they meet Indonesian trend tags mostly on
+// names (people, brands, events) rather than Indonesian words.
 //
 // Both flags default to false. SOURCE_PINTEREST_ENABLED lets the daily cycle
 // and the weekly token job call Pinterest; PINTEREST_KEYWORDS_IN_CARDS lets a
@@ -53,7 +55,7 @@ export const FULL_SCORE_GROWTH_PCT = 200;
 export const CYCLE_REFRESH_DAYS_LEFT = 5;
 export const JOB_REFRESH_DAYS_LEFT = 10;
 
-const DEFAULT_REGION = 'MY';
+const DEFAULT_REGION = 'US';
 
 /** How a card names a region, in Indonesian; never Indonesia, which the API doesn't serve. */
 const REGION_NAMES: Record<string, string> = {
@@ -79,7 +81,7 @@ export type PinterestConfig = {
   region: string;
   /** Whether the region is in SUPPORTED_REGIONS; the cycle never calls an unlisted one */
   regionSupported: boolean;
-  /** "Malaysia": how cards name the region */
+  /** "Amerika Serikat": how cards name the region */
   regionName: string;
   trendTypes: readonly TrendType[];
   dailyRequestCap: number;

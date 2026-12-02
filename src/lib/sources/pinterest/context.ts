@@ -44,6 +44,14 @@ export async function pinterestSignalsFor(cards: CardTrend[]): Promise<Map<numbe
   // Settings are read here, at the first use on a server, never at build time
   const config = readPinterestConfig(process.env);
   if (!config.enabled) return kept;
+  // A local cycle writes to the same database as production, so the cycle
+  // reads Pinterest nowhere, local runs included, until the integration is
+  // live: on 2 Dec 2026 a local cycle put Pinterest Malaysia figures into the
+  // day's live recommendations. The dry run, which stores nothing, still can
+  if (!PINTEREST_INTEGRATION_LIVE) {
+    console.warn('Pinterest: not read, PINTEREST_INTEGRATION_LIVE is false and the privacy policy says Elias reads no Pinterest data');
+    return kept;
+  }
   const admin = createAdminClient();
   if (!admin) {
     console.warn('Pinterest: not used, SUPABASE_SECRET_KEY is not set so the token cannot be read');

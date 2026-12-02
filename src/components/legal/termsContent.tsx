@@ -1,9 +1,14 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import { chatEnabled } from '@/lib/chatFeature';
 import { LEGAL_OPERATOR, LEGAL_OPERATOR_DESCRIPTION } from '@/lib/legal';
 import { pubmedEnabled } from '@/lib/sources/evidence/enabled';
 import { footballEnabled } from '@/lib/sources/footballdata/enabled';
 import { offEnabled } from '@/lib/sources/off/enabled';
+import { hnEnabled } from '@/lib/sources/hn/config';
+import { openAlexEnabled } from '@/lib/sources/openalex/config';
+import { STEAM_ATTRIBUTION, steamEnabled } from '@/lib/sources/steam/config';
+import { tmdbEnabled } from '@/lib/sources/tmdb/config';
 import { ContactLink, InstagramLink, List, P, PinterestSource, type LegalSection } from './LegalPage';
 
 // The Chat passages follow the same switch as Chat itself (lib/chatFeature)
@@ -184,6 +189,41 @@ export const termsSections: LegalSection[] = [
               Football data provided by the Football-Data.org API
             </a>
             .
+          </P>
+        )}
+        {tmdbEnabled() && (
+          <P>
+            Sebagian tren hiburan memuat peringkat film atau serial di daftar tren mingguan TMDB. Daftar itu dihitung TMDB dari penggunanya di
+            seluruh dunia, bukan penonton Indonesia, dan dicatat Elias sekali sehari.{' '}
+            <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer" className="underline">
+              This product uses the TMDB API but is not endorsed or certified by TMDB.
+            </a>
+            {/* TMDB's approved logo, unmodified (public/images/tmdb-logo.svg) and far smaller than Elias's own (terms §3) */}
+            <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer" className="mt-2 block w-fit">
+              <Image src="/images/tmdb-logo.svg" alt="TMDB" width={92} height={12} />
+            </a>
+          </P>
+        )}
+        {steamEnabled() && (
+          <P>
+            Sebagian tren game memuat jumlah pemain serempak sebuah game di Steam, yang dicatat Elias sekali sehari sekitar pukul 20.00 WIB. Angka
+            itu hanya pemain di Steam pada saat itu, bukan jumlah pemain keseluruhan atau pemain di Indonesia. Elias tidak berafiliasi dengan Valve
+            atau Steam. {STEAM_ATTRIBUTION}.
+          </P>
+        )}
+        {hnEnabled() && (
+          <P>
+            Sebagian tren teknologi memuat peringkat dan jumlah cerita sebuah topik di Hacker News, forum developer dan founder berbahasa Inggris,
+            yang dicatat Elias setiap 6 jam. Angka itu menggambarkan perhatian di forum tersebut, bukan minat di Indonesia atau audiens brand kamu.
+            Elias tidak berafiliasi dengan Hacker News atau Y Combinator.
+          </P>
+        )}
+        {openAlexEnabled() && (
+          <P>
+            Sebagian tren pendidikan dan teknologi memuat jumlah karya ilmiah di OpenAlex yang cocok dengan topiknya dalam 12 bulan terakhir,
+            termasuk yang punya penulis dari institusi di Indonesia. Jumlah karya menunjukkan seberapa banyak riset tentang sebuah topik, bukan
+            bahwa sesuatu terbukti, efektif, atau diminati audiens di Indonesia. Data hitungan dari OpenAlex (CC0); Elias tidak berafiliasi dengan
+            OpenAlex.
           </P>
         )}
       </>

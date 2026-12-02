@@ -118,27 +118,34 @@ async function readOffContext(supabase: SupabaseClient, ids: string[]): Promise<
   return new Map((data ?? []).map((row) => [row.insight_id, { line: row.line, sample: row.sample, refreshedAt: row.refreshed_at }]));
 }
 
-// PubMed and football-data.org lines likewise, one row per card and source,
-// until 20261124100000_pubmed_evidence.sql is applied (football-data.org also
-// needs 20261124110000_football_data.sql to widen the source check)
+// PubMed, football-data.org, TMDB, Steam, Hacker News and OpenAlex lines likewise, one row per card and
+// source, until 20261124100000_pubmed_evidence.sql is applied (football-data.org
+// TMDB, Steam, Hacker News and OpenAlex also need their own migration to widen the
+// source check; Hacker News's also adds the link column)
 const EVIDENCE_MIGRATION = '20261124100000_pubmed_evidence.sql';
 const FOOTBALL_MIGRATION = '20261124110000_football_data.sql';
+const TMDB_MIGRATION = '20261202090000_tmdb.sql';
+const STEAM_MIGRATION = '20261203090000_steam.sql';
+const HN_MIGRATION = '20261204090000_hacker_news.sql';
+const OPENALEX_MIGRATION = '20261205090000_openalex.sql';
+const evidenceSources = ['pubmed', 'footballdata', 'tmdb', 'steam', 'hn', 'openalex'] as const;
+type EvidenceSource = (typeof evidenceSources)[number];
 
-type EvidenceRow = { insight_id: string; source: string; line: string; fetched_at: string };
-type EvidenceLine = { line: string; fetchedAt: string };
+type EvidenceRow = { insight_id: string; source: string; line: string; fetched_at: string; link?: string | null };
+type EvidenceLine = { line: string; fetchedAt: string; link?: string };
 
-/** The PubMed and football-data.org lines of these cards, by source; RLS answers guests with none. */
-async function readEvidenceContext(supabase: SupabaseClient, ids: string[]): Promise<Record<'pubmed' | 'footballdata', Map<string, EvidenceLine>>> {
-  const lines = { pubmed: new Map<string, EvidenceLine>(), footballdata: new Map<string, EvidenceLine>() };
+/** The PubMed, football-data.org, TMDB, Steam, Hacker News and OpenAlex lines of these cards, by source; RLS answers guests with none. */
+async function readEvidenceContext(supabase: SupabaseClient, ids: string[]): Promise<Record<EvidenceSource, Map<string, EvidenceLine>>> {
+  const lines = { pubmed: new Map<string, EvidenceLine>(), footballdata: new Map<string, EvidenceLine>(), tmdb: new Map<string, EvidenceLine>(), steam: new Map<string, EvidenceLine>(), hn: new Map<string, EvidenceLine>(), openalex: new Map<string, EvidenceLine>() };
   if (!ids.length) return lines;
-  const { data, error } = await supabase
-    .from('insight_evidence_context')
-    .select('insight_id, source, line, fetched_at')
-    .in('insight_id', ids)
-    .returns<EvidenceRow[]>();
+  const read = (columns: string) => supabase.from('insight_evidence_context').select(columns).in('insight_id', ids).returns<EvidenceRow[]>();
+  let { data, error } = await read('insight_id, source, line, fetched_at, link');
+  // Without the Hacker News migration there is no link column: the other lines still load
+  if (missingColumn(error)) ({ data, error } = await read('insight_id, source, line, fetched_at'));
   if (error && !missingTable(error)) console.error('Insight store: reading evidence lines failed', error.message);
   for (const row of data ?? []) {
-    if (row.source === 'pubmed' || row.source === 'footballdata') lines[row.source].set(row.insight_id, { line: row.line, fetchedAt: row.fetched_at });
+    if (!evidenceSources.includes(row.source as EvidenceSource)) continue;
+    lines[row.source as EvidenceSource].set(row.insight_id, { line: row.line, fetchedAt: row.fetched_at, ...(row.link && { link: row.link }) });
   }
   return lines;
 }
@@ -210,6 +217,11 @@ export async function readWindow(supabase: SupabaseClient, today: string): Promi
       const offContext = off.get(row.id);
       const pubmedContext = evidence.pubmed.get(row.id);
       const footballContext = evidence.footballdata.get(row.id);
+      const tmdbContext = evidence.tmdb.get(row.id);
+      const steamContext = evidence.steam.get(row.id);
+      const hn = evidence.hn.get(row.id);
+      const hnContext = hn?.link ? { line: hn.line, fetchedAt: hn.fetchedAt, link: hn.link } : undefined;
+      const openAlexContext = evidence.openalex.get(row.id);
       const pinterestSignal = pinterest.get(row.id);
       return [
         {
@@ -219,6 +231,10 @@ export async function readWindow(supabase: SupabaseClient, today: string): Promi
             ...(offContext && { offContext }),
             ...(pubmedContext && { pubmedContext }),
             ...(footballContext && { footballContext }),
+            ...(tmdbContext && { tmdbContext }),
+            ...(steamContext && { steamContext }),
+            ...(hnContext && { hnContext }),
+            ...(openAlexContext && { openAlexContext }),
             ...(pinterestSignal && { pinterestSignal }),
           },
         },
@@ -337,20 +353,27 @@ export async function saveCycle(date: string, insights: Insight[]): Promise<void
     else if (offError) console.error('Insight store: saving Open Food Facts lines failed', offError.message);
   }
 
-  // PubMed and football-data.org go in separately, so a database without the
-  // football migration (source check) still keeps the PubMed lines
+  // PubMed, football-data.org, TMDB, Steam, Hacker News and OpenAlex go in separately, so a database without
+  // a later migration (source check) still keeps the earlier sources' lines
   const evidence = [
     { source: 'pubmed', key: 'pubmedContext', label: 'PubMed', migration: EVIDENCE_MIGRATION },
     { source: 'footballdata', key: 'footballContext', label: 'football-data.org', migration: FOOTBALL_MIGRATION },
+    { source: 'tmdb', key: 'tmdbContext', label: 'TMDB', migration: TMDB_MIGRATION },
+    { source: 'steam', key: 'steamContext', label: 'Steam', migration: STEAM_MIGRATION },
+    { source: 'hn', key: 'hnContext', label: 'Hacker News', migration: HN_MIGRATION },
+    { source: 'openalex', key: 'openAlexContext', label: 'OpenAlex', migration: OPENALEX_MIGRATION },
   ] as const;
   for (const { source, key, label, migration } of evidence) {
     const rows = insights.flatMap((insight) => {
       const context = insight[key];
-      return context ? [{ insight_id: insight.id, source, line: context.line, fetched_at: context.fetchedAt }] : [];
+      if (!context) return [];
+      const row = { insight_id: insight.id, source, line: context.line, fetched_at: context.fetchedAt };
+      // Only Hacker News rows name the link column, so the other sources save without its migration
+      return ['link' in context ? { ...row, link: context.link } : row];
     });
     if (!rows.length) continue;
     const { error } = await admin.from('insight_evidence_context').insert(rows);
-    if (missingTable(error) || checkViolation(error)) console.warn(`Insight store: saving cards without their ${label} lines; apply ${migration}`);
+    if (missingTable(error) || checkViolation(error) || missingColumn(error)) console.warn(`Insight store: saving cards without their ${label} lines; apply ${migration}`);
     else if (error) console.error(`Insight store: saving ${label} lines failed`, error.message);
   }
 

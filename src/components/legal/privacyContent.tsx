@@ -4,6 +4,10 @@ import { LEGAL_OPERATOR, LEGAL_OPERATOR_DESCRIPTION, PINTEREST_INTEGRATION_LIVE 
 import { pubmedEnabled } from '@/lib/sources/evidence/enabled';
 import { footballEnabled } from '@/lib/sources/footballdata/enabled';
 import { offEnabled } from '@/lib/sources/off/enabled';
+import { hnEnabled } from '@/lib/sources/hn/config';
+import { openAlexEnabled } from '@/lib/sources/openalex/config';
+import { steamEnabled } from '@/lib/sources/steam/config';
+import { tmdbEnabled } from '@/lib/sources/tmdb/config';
 import { ContactLink, InstagramLink, List, P, PinterestSource, type LegalSection } from './LegalPage';
 
 // The Chat passages follow the same switch as Chat itself (lib/chatFeature),
@@ -135,7 +139,7 @@ export const privacySections: LegalSection[] = [
         </List>
         <P>
           Untuk menyusun daftar tren, server Elias juga mengambil data publik dari Google Trends, YouTube, GDELT, Google News, newsdata.io, situs berita,
-          Wikipedia, dan GitHub{pubmedEnabled() ? ', serta jumlah studi dari PubMed untuk sebagian tren Health & Wellness' : ''}{footballEnabled() ? ', serta jadwal dan klasemen sepak bola dari football-data.org' : ''}
+          Wikipedia, dan GitHub{pubmedEnabled() ? ', serta jumlah studi dari PubMed untuk sebagian tren Health & Wellness' : ''}{footballEnabled() ? ', serta jadwal dan klasemen sepak bola dari football-data.org' : ''}{tmdbEnabled() ? ', serta daftar film dan serial yang sedang tren dari TMDB' : ''}{steamEnabled() ? ', serta jumlah pemain serempak game di Steam' : ''}{hnEnabled() ? ', serta peringkat dan jumlah cerita topik teknologi di Hacker News' : ''}{openAlexEnabled() ? ', serta jumlah karya ilmiah dari OpenAlex untuk sebagian tren pendidikan dan teknologi' : ''}
           {offEnabled() ? ', serta data produk dari Open Food Facts untuk sebagian tren Food & Beverage' : ''}, ditambah <PinterestSource />. Permintaan itu
           memakai kata kunci tren, bukan data pribadi kamu atau nama brand kamu.
         </P>

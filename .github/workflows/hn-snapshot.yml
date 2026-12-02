@@ -1,0 +1,51 @@
+# Hacker News snapshot (docs/MVP.md, Hacker News). Every 6 hours: the front
+# page and each watchlist topic's story counts, stored in source_hn for the
+# day's Technology cards. HN needs no key. While SOURCE_HN_ENABLED isn't
+# "true" a run sends no request.
+#
+# Repository settings it needs:
+#   secrets.SUPABASE_SECRET_KEY          the project's secret key
+#   vars.NEXT_PUBLIC_SUPABASE_URL        the project URL
+#   vars.SOURCE_HN_ENABLED               "true" to fetch
+# A repository without vars.NEXT_PUBLIC_SUPABASE_URL (the org repo) skips the schedule.
+
+name: Hacker News snapshot
+
+on:
+  schedule:
+    # 01:00, 07:00, 13:00 and 19:00 WIB; GitHub may start it late
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Fetch and print instead of storing'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hn-snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    if: github.event_name == 'workflow_dispatch' || vars.NEXT_PUBLIC_SUPABASE_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Test the snapshot and the card line
+        run: npm run test:hn
+      - name: Take the snapshot
+        run: node --experimental-strip-types --no-warnings scripts/hn-snapshot.mjs ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && '--dry-run' || '' }}
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SOURCE_HN_ENABLED: ${{ vars.SOURCE_HN_ENABLED }}

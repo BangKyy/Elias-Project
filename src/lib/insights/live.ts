@@ -9,6 +9,10 @@ import { pubmedContextFor } from '../sources/evidence/context';
 import { footballContextFor } from '../sources/footballdata/context';
 import { offContextFor } from '../sources/off/context';
 import { pinterestSignalsFor } from '../sources/pinterest/context';
+import { hnContextFor } from '../sources/hn/context';
+import { openAlexContextFor } from '../sources/openalex/context';
+import { steamContextFor } from '../sources/steam/context';
+import { tmdbContextFor } from '../sources/tmdb/context';
 import { audienceMarkets, isAudienceMarket, targetMarketLabel } from '../targetMarkets';
 import { doNotTranslate } from '../glossary';
 import { refundModelRequest, takeModelRequest, unanswered } from '../modelLedger';
@@ -436,7 +440,10 @@ Match the verdict in brackets without naming it or quoting these rules:
 Where a topic is sensitive (politics, crime, disasters, religion, public anger, price hikes), warn against making light of it; otherwise say nothing about sensitivity.
 Some food and beverage trends end with an <off> line: a count from Open Food Facts, an open product database that contributors fill in. You may use it to sharpen the instruction (a label gap the brand can fill, a Nutri-Score angle), only with its numbers as written and always as "di Open Food Facts". It is never the market, a market share or what Indonesians buy.
 Some health and wellness trends end with a <pubmed> line: how many studies PubMed lists on the topic. A study count is never proof: never write that something works, is proven, effective, safe, cures or prevents anything, and never turn the count into a product claim. Use it only to steer the brand: few trials means claims need care, many means the brand can point readers to the research, always citing "PubMed" and its numbers as written.
-Some football trends end with a <football> line: the competition's next match time (WIB) and the top of its table, from football-data.org. Use it to time content around when attention peaks, with its dates and numbers as written. Never mention odds, betting or score predictions, and never say who will win.${withPinterest ? `
+Some football trends end with a <football> line: the competition's next match time (WIB) and the top of its table, from football-data.org. Use it to time content around when attention peaks, with its dates and numbers as written. Never mention odds, betting or score predictions, and never say who will win.
+Some game trends end with a <steam> line: how many people were playing the game at once on Steam, from Elias's own daily counts. Use it to time content, with its numbers as written, always as concurrent players on Steam. It is never total players, sales, what Indonesians play, or another platform, and never explain why it moved.
+Some technology trends end with an <hn> line: how a topic ranks and how many stories it had on Hacker News, a forum of English-speaking developers and founders. Use it to judge how hot the topic is among builders, with its numbers and time windows as written, always naming Hacker News. It is never Indonesian interest, the brand's audience or the market.
+Some education and technology trends end with an <openalex> line: how many scholarly works on OpenAlex match the topic over 12 months against the 12 before, and how many have an author at an Indonesian institution. Publication volume lags public attention: use it only to say a topic has a research base or that researchers are moving toward it, with its numbers and windows as written and always naming OpenAlex. Never write that something is proven, effective or of high quality, never "terbukti", "efektif" or "bukti", and never treat it as Indonesian audience interest.${withPinterest ? `
 ${pinterestRule}` : ''}
 
 ${voiceRules}
@@ -449,7 +456,7 @@ function recommendationsMessage(drafts: Draft[]): string {
 ${drafts
   .map(
     (draft, i) =>
-      `${i + 1}. [${draft.verdict}] ${draft.signal} ${draft.whyItMatters}${draft.offContext ? ` <off>${draft.offContext.line}</off>` : ''}${draft.pubmedContext ? ` <pubmed>${draft.pubmedContext.line}</pubmed>` : ''}${draft.footballContext ? ` <football>${draft.footballContext.line}</football>` : ''}${draft.pinterestSignal?.line ? ` <pinterest>${draft.pinterestSignal.line}</pinterest>` : ''}`,
+      `${i + 1}. [${draft.verdict}] ${draft.signal} ${draft.whyItMatters}${draft.offContext ? ` <off>${draft.offContext.line}</off>` : ''}${draft.pubmedContext ? ` <pubmed>${draft.pubmedContext.line}</pubmed>` : ''}${draft.footballContext ? ` <football>${draft.footballContext.line}</football>` : ''}${draft.steamContext ? ` <steam>${draft.steamContext.line}</steam>` : ''}${draft.hnContext ? ` <hn>${draft.hnContext.line}</hn>` : ''}${draft.openAlexContext ? ` <openalex>${draft.openAlexContext.line}</openalex>` : ''}${draft.pinterestSignal?.line ? ` <pinterest>${draft.pinterestSignal.line}</pinterest>` : ''}`,
   )
   .join('\n')}
 </trends>
@@ -715,24 +722,40 @@ async function generate(date: string): Promise<Generated> {
   // & Beverage or Health & Wellness cards already picked, here, so the role
   // calls can use it and it is stored with the card (BR-6, AR-9). Pinterest
   // likewise only weighs cards already picked from Tier 1 sources, and is the
-  // only place Pinterest is ever called. Each is off until its SOURCE_*_ENABLED
-  const [off, pubmed, football, pinterest] = await Promise.all([
+  // only place Pinterest is ever called. TMDB adds a line to Entertainment
+  // cards that is only stored and shown, never sent to a model (TMDB's terms
+  // §1.C bar its data in connection with an AI application). Each is off
+  // until its SOURCE_*_ENABLED. Steam's line comes from counts stored the
+  // evening before, read here only
+  const [off, pubmed, football, pinterest, tmdb, steam, hn, openAlex] = await Promise.all([
     offContextFor(parsed),
     pubmedContextFor(parsed),
     footballContextFor(parsed),
     pinterestSignalsFor(parsed),
+    tmdbContextFor(parsed),
+    steamContextFor(parsed),
+    hnContextFor(parsed),
+    openAlexContextFor(parsed),
   ]);
   const drafts = parsed.map((draft, i) => {
     const offContext = off.get(i);
     const pubmedContext = pubmed.get(i);
     const footballContext = football.get(i);
     const pinterestSignal = pinterest.get(i);
+    const tmdbContext = tmdb.get(i);
+    const steamContext = steam.get(i);
+    const hnContext = hn.get(i);
+    const openAlexContext = openAlex.get(i);
     return {
       ...draft,
       ...(offContext && { offContext }),
       ...(pubmedContext && { pubmedContext }),
       ...(footballContext && { footballContext }),
       ...(pinterestSignal && { pinterestSignal }),
+      ...(tmdbContext && { tmdbContext }),
+      ...(steamContext && { steamContext }),
+      ...(hnContext && { hnContext }),
+      ...(openAlexContext && { openAlexContext }),
     };
   });
   const perRole = drafts.length ? await Promise.all(roles.map((role) => recommendationsFor(role, drafts))) : [];
@@ -759,6 +782,10 @@ async function generate(date: string): Promise<Generated> {
     `searches: ${searches.filter((s) => s.trends.status === 'ok').length}/${searches.length}`,
     `compared with: ${previous?.date ?? 'none'}`,
     `pinterest weights: ${pinterest.size}`,
+    `tmdb lines: ${tmdb.size}`,
+    `steam lines: ${steam.size}`,
+    `hn lines: ${hn.size}`,
+    `openalex lines: ${openAlex.size}`,
   );
   return { date, insights, retryAt: 0 };
 }

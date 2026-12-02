@@ -2,7 +2,7 @@
 
 For the person who sets Pinterest up by hand, once Trial access is approved. Nothing here turns a flag on in production: that waits for the checklist in `docs/MVP.md` (Pinterest Trends).
 
-**Read first:** the Trends API does **not** serve Indonesia. The live API rejected `ID` on 30 Nov 2026 (`docs/pinterest-verification.md`), so Elias reads Malaysia (`MY`), the default. While `PINTEREST_REGION` holds an unlisted region, the daily cycle doesn't call Pinterest at all.
+**Read first:** the Trends API does **not** serve Indonesia. The live API rejected `ID` on 30 Nov 2026 (`docs/pinterest-verification.md`), so Elias read Malaysia (`MY`) until 2 Dec 2026 and now reads the United States (`US`), the default. While `PINTEREST_REGION` holds an unlisted region, the daily cycle doesn't call Pinterest at all.
 
 ## 1. Register the redirect URI
 
@@ -31,7 +31,7 @@ In `.env.local` (never committed; see `.env.example`):
 | `PINTEREST_APP_SECRET` | App secret. Secret: never paste it anywhere else |
 | `PINTEREST_REDIRECT_URI` | `http://localhost:8085` |
 | `PINTEREST_TOKEN_ENCRYPTION_KEY` | Generate it with `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. Secret. If it is lost, rerun step 4 |
-| `PINTEREST_REGION` | `MY` |
+| `PINTEREST_REGION` | `US` |
 
 `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SECRET_KEY` are already there.
 

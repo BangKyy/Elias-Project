@@ -28,9 +28,11 @@ export function pinterestLine(insight: Pick<Insight, 'pinterestSignal'>, live: b
 /**
  * Signed-in feeds only: within each day and verdict, cards with a higher
  * Pinterest weight first, the rest in the generator's order. The stored
- * order, which guests see, never changes (BR-4).
+ * order, which guests see, never changes (BR-4). Nothing moves until the
+ * integration is live, whatever scores are stored.
  */
-export function rankWithPinterest(cards: StoredCard[]): StoredCard[] {
+export function rankWithPinterest(cards: StoredCard[], live: boolean): StoredCard[] {
+  if (!live) return cards;
   const weight = (card: StoredCard) => card.insight.pinterestSignal?.score ?? 0;
   const ranked: StoredCard[] = [];
   for (let start = 0; start < cards.length; ) {

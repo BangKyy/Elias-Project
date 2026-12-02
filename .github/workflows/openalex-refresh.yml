@@ -1,0 +1,50 @@
+# OpenAlex refresh (docs/MVP.md, OpenAlex). Daily at 04:00 WIB; each run
+# counts only the topics older than OPENALEX_REFRESH_INTERVAL_DAYS (7), so a
+# run cut short by the budget or a new account's pacing resumes the next day.
+# While SOURCE_OPENALEX_ENABLED isn't "true" a run sends no request. A refused
+# key fails the run, which emails the owner.
+#
+# Repository settings it needs:
+#   secrets.OPENALEX_API_KEY             the OpenAlex key
+#   secrets.SUPABASE_SECRET_KEY          the project's secret key
+#   vars.NEXT_PUBLIC_SUPABASE_URL        the project URL
+#   vars.SOURCE_OPENALEX_ENABLED         "true" to count
+# A repository without vars.NEXT_PUBLIC_SUPABASE_URL (the org repo) skips the schedule.
+
+name: OpenAlex refresh
+
+on:
+  schedule:
+    # 04:00 WIB daily (21:00 UTC); GitHub may start it late
+    - cron: '0 21 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openalex-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.event_name == 'workflow_dispatch' || vars.NEXT_PUBLIC_SUPABASE_URL != ''
+    runs-on: ubuntu-latest
+    # A new account is paced ($0.10 per 5 minutes), so the first run can take a while
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Test the refresh and the card line
+        run: npm run test:openalex
+      - name: Refresh the counts
+        run: node --experimental-strip-types --no-warnings scripts/openalex-refresh.mjs
+        env:
+          OPENALEX_API_KEY: ${{ secrets.OPENALEX_API_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SOURCE_OPENALEX_ENABLED: ${{ vars.SOURCE_OPENALEX_ENABLED }}

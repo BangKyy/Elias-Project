@@ -194,6 +194,10 @@ test('1. flags off: no network call, no token read, cards without any Pinterest 
   assert.equal(readPinterestConfig({}).keywordsInCards, false);
   // The weekly job calls nothing while the source is off
   assert.equal(await refreshJob({ env: {}, store: null, fetch: net.fetch, log: () => {} }), 'off');
+  // The cycle reads nothing, local runs included, while the integration isn't live: a local cycle writes to the production database
+  const context = read('src/lib/sources/pinterest/context.ts');
+  const beforeAdmin = context.slice(context.indexOf('export async function pinterestSignalsFor'), context.indexOf('createAdminClient();'));
+  assert.match(beforeAdmin, /if \(!PINTEREST_INTEGRATION_LIVE\) \{[\s\S]*?return kept;/);
   // A deployment while the integration isn't live reads nothing either
   await collectPinterestSignals([fashionCard], collectDeps({ fetch: net.fetch, deployed: true, live: false }));
   assert.equal(net.calls.length, 0);
@@ -406,13 +410,15 @@ test('10. a Pinterest keyword never makes a card, and the guest feed never reads
   // Guests: the page strips the field and keeps the stored order; RLS gives them no rows
   const page = read('src/app/page.tsx');
   assert.match(page, /pinterestSignal: _pinterestSignal/);
-  assert.match(page, /const viewCards = flavour \? rankWithPinterest\(/);
+  assert.match(page, /const viewCards = flavour \? rankWithPinterest\([^)]*, PINTEREST_INTEGRATION_LIVE\)/);
   const sql = read('supabase/migrations/20261130090000_pinterest.sql');
   assert.match(sql, /on public\.insight_pinterest for select\s+to authenticated/);
   assert.doesNotMatch(sql, /to anon/);
   // Ranking never adds or drops a card
   const day = [0.2, undefined, 0.9].map((score, i) => ({ cycleDate: '2026-11-30', insight: { id: `c${i}`, verdict: 'act', ...(score && { pinterestSignal: { score } }) } }));
-  assert.deepEqual(rankWithPinterest(day).map((card) => card.insight.id), ['c2', 'c0', 'c1']);
+  assert.deepEqual(rankWithPinterest(day, true).map((card) => card.insight.id), ['c2', 'c0', 'c1']);
+  // Stored scores move nothing while the integration isn't live
+  assert.deepEqual(rankWithPinterest(day, false).map((card) => card.insight.id), ['c0', 'c1', 'c2']);
 });
 
 // 11 -----------------------------------------------------------------------
@@ -551,15 +557,22 @@ test('14. new Indonesian copy: no emoji, no exclamation marks, claim first; no E
 test('the verified API facts the adapter relies on (v5.32.0)', () => {
   assert.equal(SUPPORTED_REGIONS.length, 28);
   assert.ok(!SUPPORTED_REGIONS.includes('ID'), 'Indonesia is not listed, and the live API rejected it (docs/pinterest-verification.md)');
-  // Malaysia by default, always named, never Indonesia
+  // The United States by default (Malaysia until 2 Dec 2026), always named, never Indonesia
   const defaults = readPinterestConfig({});
-  assert.equal(defaults.region, 'MY');
+  assert.equal(defaults.region, 'US');
   assert.ok(defaults.regionSupported);
-  assert.equal(defaults.regionName, 'Malaysia');
+  assert.equal(defaults.regionName, 'Amerika Serikat');
+  assert.equal(readPinterestConfig({ PINTEREST_REGION: 'MY' }).regionName, 'Malaysia');
   assert.equal(INTERESTS.length, 24);
   for (const interests of Object.values(PINTEREST_INTERESTS)) for (const interest of interests) assert.ok(INTERESTS.includes(interest), interest);
   assert.match(readPinterestConfig({ ...onEnv, PINTEREST_REGION: 'ID' }).problems.join(), /ID is not a supported Trends region/);
   assert.ok(matchesTags(['kebaya'], 'kebaya modern'));
   assert.ok(!matchesTags(['viral', 'tren'], 'viral tren 2026'), 'generic tags never match');
+  // Category words never tie a card to a keyword (a baju lebaran card met "mens winter fashion" on 2 Dec 2026)
+  assert.ok(!matchesTags(['baju lebaran', 'fashion', 'pakaian', 'lebaran'], 'mens winter fashion'));
+  assert.ok(!matchesTags(['kuliner', 'resep', 'makanan'], 'easy dinner recipes'));
+  // Seasons and named things still do
+  assert.ok(matchesTags(['dekorasi natal', 'christmas'], 'christmas tree decor'));
+  assert.ok(matchesTags(['iphone', 'hp'], 'iphone christmas wallpaper'));
   assert.ok(!matchesTags(['kopi'], 'kopiah putih'), 'whole words only');
 });

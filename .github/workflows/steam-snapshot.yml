@@ -1,0 +1,55 @@
+# Steam daily snapshot (docs/MVP.md, Steam). Counts the concurrent players of
+# the curated games at 20:00 WIB and stores them in
+# steam_derived.player_snapshot, so tomorrow's cards can compare with seven
+# days earlier at the same hour. Needs no Steam key. While
+# SOURCE_STEAM_ENABLED isn't "true" or STEAM_TERMS_ACK_REF is empty, a run
+# sends no request. A failed run (a 403 from Steam) emails the owner.
+#
+# Repository settings it needs:
+#   secrets.SUPABASE_SECRET_KEY          the project's secret key
+#   vars.NEXT_PUBLIC_SUPABASE_URL        the project URL
+#   vars.SOURCE_STEAM_ENABLED            "true" to count
+#   vars.STEAM_TERMS_ACK_REF             the written risk decision
+# A repository without vars.NEXT_PUBLIC_SUPABASE_URL (the org repo) skips the schedule.
+
+name: Steam snapshot
+
+on:
+  schedule:
+    # 20:00 WIB daily (13:00 UTC); GitHub may start it late, and the hour actually used is stored
+    - cron: '0 13 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Count and print instead of storing'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: steam-snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    if: github.event_name == 'workflow_dispatch' || vars.NEXT_PUBLIC_SUPABASE_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Test the snapshot and the card line
+        run: npm run test:steam
+      - name: Take the snapshot
+        run: node --experimental-strip-types --no-warnings scripts/steam-snapshot.mjs ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && '--dry-run' || '' }}
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SOURCE_STEAM_ENABLED: ${{ vars.SOURCE_STEAM_ENABLED }}
+          STEAM_TERMS_ACK_REF: ${{ vars.STEAM_TERMS_ACK_REF }}
