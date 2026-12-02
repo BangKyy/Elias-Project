@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { windowsFor } from '../src/lib/sources/openalex/adapter.ts';
 import { readOpenAlexConfig } from '../src/lib/sources/openalex/config.ts';
 
-const SAMPLE_QUERY = 'generative artificial intelligence';
+const SAMPLE_QUERY = '"generative artificial intelligence"';
 
 /** Why this run must not happen here, or null. */
 export function refusal(env) {
@@ -45,7 +45,7 @@ export async function check({ env, fetch, log = console.log, now = Date.now() })
     const works = await call(label, '/works', { search: SAMPLE_QUERY, filter: f, per_page: '1', select: 'id' });
     log(`  top-level keys: ${Object.keys(works.body ?? {}).join(', ')}; meta.count: ${JSON.stringify(works.body?.meta?.count)}`);
   }
-  log(`Sample: "${SAMPLE_QUERY}", ${w0.from} to ${w0.to}. Run /rate-limit again afterwards to see what two counts cost.`);
+  log(`Sample: ${SAMPLE_QUERY}, ${w0.from} to ${w0.to}. Run /rate-limit again afterwards to see what two counts cost.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

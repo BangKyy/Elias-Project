@@ -1,6 +1,7 @@
 // The OpenAlex sentence on an Education or Technology card, composed in code
 // from the stored counts so the model never writes a number (docs/MVP.md,
-// OpenAlex). Counts are works matching a topic search, rounded and said with
+// OpenAlex). Counts are works that mention a topic (OpenAlex searches full
+// text, so not works about it), rounded and said with
 // "sekitar"; every number carries its 12-month window; "naik" and "turun" only
 // from the two windows. Publication volume lags attention and says nothing
 // about quality, whether something works, or Indonesian audience interest; the
@@ -60,7 +61,7 @@ const day = (iso: string) => new Intl.DateTimeFormat('id-ID', { timeZone: 'UTC',
 const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
- * "Sekitar 12.400 karya ilmiah di OpenAlex cocok dengan topik AI generatif
+ * "Sekitar 12.400 karya ilmiah di OpenAlex menyebut AI generatif
  * dalam 12 bulan terakhir (3 Des 2025–2 Des 2026), naik 38% dari sekitar 9.000
  * pada 12 bulan sebelumnya." plus, when both Indonesia counts reach the
  * threshold, "Sekitar 640 di antaranya punya penulis dari institusi di
@@ -71,7 +72,7 @@ export function composeOpenAlexLine(topic: OpenAlexTopic, row: StoredTopic, minB
   if (row.n_w0 < minBase || row.n_w1 < minBase) return null;
   const window = `dalam 12 bulan terakhir (${day(row.window_start)}–${day(row.window_end)})`;
   const sentences = [
-    `${capitalise(approx(row.n_w0))} karya ilmiah di OpenAlex cocok dengan topik ${topic.label} ${window}, ${change(row.n_w0, row.n_w1)} pada 12 bulan sebelumnya.`,
+    `${capitalise(approx(row.n_w0))} karya ilmiah di OpenAlex menyebut ${topic.label} ${window}, ${change(row.n_w0, row.n_w1)} pada 12 bulan sebelumnya.`,
   ];
   if (row.n_id_w0 >= minBase && row.n_id_w1 >= minBase) {
     sentences.push(

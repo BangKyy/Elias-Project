@@ -175,7 +175,7 @@ test('8. thresholds: a global count under OPENALEX_MIN_BASE gives no line; low I
   const full = composeOpenAlexLine(genAi, row(genAi), 30);
   assert.equal(
     full,
-    'Sekitar 12.000 karya ilmiah di OpenAlex cocok dengan topik AI generatif dalam 12 bulan terakhir (3 Des 2025–2 Des 2026), naik 38% dari sekitar 9.000 pada 12 bulan sebelumnya. Sekitar 640 di antaranya punya penulis dari institusi di Indonesia, naik 56% dari sekitar 410 pada 12 bulan sebelumnya.',
+    'Sekitar 12.000 karya ilmiah di OpenAlex menyebut AI generatif dalam 12 bulan terakhir (3 Des 2025–2 Des 2026), naik 38% dari sekitar 9.000 pada 12 bulan sebelumnya. Sekitar 640 di antaranya punya penulis dari institusi di Indonesia, naik 56% dari sekitar 410 pada 12 bulan sebelumnya.',
   );
 });
 
@@ -325,6 +325,12 @@ test('20. the check script refuses production, CI and an empty key, and makes ex
   const fetch = fakeFetch();
   await check({ env: env(), fetch: fetch.fn, log: () => {}, now: NOW });
   assert.equal(fetch.calls.length, 3);
+});
+
+test('multi-word queries are quoted phrases (loose search overcounted 3 to 10 times on 2 Dec 2026)', () => {
+  for (const topic of OPENALEX_TOPICS) {
+    if (topic.query.includes(' ')) assert.match(topic.query, /^"[^"]+"( OR "[^"]+")*$/, topic.id);
+  }
 });
 
 test('topics match on the earliest tag within the card\'s own categories', () => {

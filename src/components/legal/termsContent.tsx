@@ -220,7 +220,7 @@ export const termsSections: LegalSection[] = [
         )}
         {openAlexEnabled() && (
           <P>
-            Sebagian tren pendidikan dan teknologi memuat jumlah karya ilmiah di OpenAlex yang cocok dengan topiknya dalam 12 bulan terakhir,
+            Sebagian tren pendidikan dan teknologi memuat jumlah karya ilmiah di OpenAlex yang menyebut topiknya dalam 12 bulan terakhir,
             termasuk yang punya penulis dari institusi di Indonesia. Jumlah karya menunjukkan seberapa banyak riset tentang sebuah topik, bukan
             bahwa sesuatu terbukti, efektif, atau diminati audiens di Indonesia. Data hitungan dari OpenAlex (CC0); Elias tidak berafiliasi dengan
             OpenAlex.
