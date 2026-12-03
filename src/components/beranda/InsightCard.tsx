@@ -1,4 +1,4 @@
-import { Barcode, BookOpenText, ChartLineUp, Clock, Code, FilmSlate, GameController, GraduationCap, LockSimple, SoccerBall } from '@phosphor-icons/react/dist/ssr';
+import { Barcode, BookOpenText, Books, ChartLineUp, Clock, Code, FilmSlate, GameController, GraduationCap, LockSimple, SoccerBall } from '@phosphor-icons/react/dist/ssr';
 import { archetypeDirections } from '@/lib/archetypes';
 import { creativeRoleLabels, type CreativeRole } from '@/lib/creativeRoles';
 import { formatDate } from '@/lib/dates';
@@ -9,6 +9,8 @@ import { readPinterestConfig } from '@/lib/sources/pinterest/config';
 import { pinterestAttribution, pinterestLine } from '@/lib/sources/pinterest/display';
 import { HN_ATTRIBUTION } from '@/lib/sources/hn/config';
 import { OPENALEX_ATTRIBUTION } from '@/lib/sources/openalex/config';
+import { openLibraryLineFor } from '@/lib/sources/openlibrary/compose';
+import { OPENLIBRARY_ATTRIBUTION } from '@/lib/sources/openlibrary/config';
 import { STEAM_ATTRIBUTION } from '@/lib/sources/steam/config';
 import MotionText from '../motion/MotionText';
 import ScrollReveal from '../motion/ScrollReveal';
@@ -67,6 +69,8 @@ function ArchetypeBlock({ insight, archetype }: { insight: Insight; archetype: s
 }
 
 export default function InsightCard({ insight, flavour }: { insight: Insight; flavour: Flavour }) {
+  // Signed-in only; the Indonesian-edition lead for a brand with Local checked, the global one otherwise
+  const openLibrary = flavour ? openLibraryLineFor(insight, flavour.brand.localFocus) : null;
   return (
     <ScrollReveal>
       <article className="relative flex flex-col gap-6 rounded-xl bg-bg-white px-5 pt-16 pb-5 shadow-card md:px-8 md:pt-[72px] md:pb-8">
@@ -134,6 +138,12 @@ export default function InsightCard({ insight, flavour }: { insight: Insight; fl
               <p className="flex items-start gap-1.5 text-sm text-neutral-700">
                 <GraduationCap size={16} aria-hidden className="mt-0.5 shrink-0 text-gray-600" />
                 {insight.openAlexContext.line}
+              </p>
+            )}
+            {openLibrary && (
+              <p className="flex items-start gap-1.5 text-sm text-neutral-700">
+                <Books size={16} aria-hidden className="mt-0.5 shrink-0 text-gray-600" />
+                {openLibrary.line}
               </p>
             )}
             {/* Elias's own sentence, only while PINTEREST_KEYWORDS_IN_CARDS kept one and the integration is live */}
@@ -212,6 +222,8 @@ export default function InsightCard({ insight, flavour }: { insight: Insight; fl
               )}
               {/* Plain text, no logo, only where an OpenAlex line is shown (BR-5) */}
               {flavour && insight.openAlexContext && <p className="mt-2.5 text-xs text-gray-600">{OPENALEX_ATTRIBUTION}</p>}
+              {/* Plain text, no logo, no endorsement, only where an Open Library line is shown (BR-5) */}
+              {openLibrary && <p className="mt-2.5 text-xs text-gray-600">{OPENLIBRARY_ATTRIBUTION}</p>}
               {/* Only when the integration is live and this card used a Pinterest signal: plain text, no logo, no endorsement (BR-5) */}
               {flavour && pinterestAttribution(insight, PINTEREST_INTEGRATION_LIVE, readPinterestConfig(process.env).regionName) && (
                 <p className="mt-2.5 text-xs text-gray-600">

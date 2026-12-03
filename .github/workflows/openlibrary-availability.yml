@@ -1,0 +1,55 @@
+# Open Library availability (docs/MVP.md, Open Library): 05:23 WIB daily; the job counts only topics older than OPENLIBRARY_REFRESH_INTERVAL_DAYS (30), so most runs send nothing.
+# Off the hour, since GitHub starts on-the-hour schedules late. Scheduled runs
+# do nothing while vars.SOURCE_OPENLIBRARY_ENABLED isn't "true"; a manual run
+# (Run workflow) always runs, which is how the 7-day calibration is done with
+# the source still off. A run that doesn't end "ok" fails, which emails the owner.
+#
+# Repository settings it needs:
+#   secrets.SUPABASE_SECRET_KEY            the project's secret key
+#   vars.NEXT_PUBLIC_SUPABASE_URL          the project URL
+#   vars.SOURCE_OPENLIBRARY_ENABLED        "true" to run on schedule
+# Optional vars: OPENLIBRARY_USER_AGENT and the OPENLIBRARY_* thresholds
+# A repository without vars.NEXT_PUBLIC_SUPABASE_URL (the org repo) skips the schedule.
+
+name: Open Library availability
+
+on:
+  schedule:
+    - cron: '23 22 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One Open Library job at a time, across both workflows
+concurrency:
+  group: openlibrary
+  cancel-in-progress: false
+
+jobs:
+  availability:
+    if: github.event_name == 'workflow_dispatch' || (vars.NEXT_PUBLIC_SUPABASE_URL != '' && vars.SOURCE_OPENLIBRARY_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Test the jobs and the card line
+        run: npm run test:openlibrary
+      - name: Run the availability job
+        run: node --experimental-strip-types --no-warnings scripts/openlibrary-job.mjs availability ${{ github.event_name == 'workflow_dispatch' && '--manual' || '' }}
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SOURCE_OPENLIBRARY_ENABLED: ${{ vars.SOURCE_OPENLIBRARY_ENABLED }}
+          SOURCE_OPENLIBRARY_TRENDING_ENABLED: ${{ vars.SOURCE_OPENLIBRARY_TRENDING_ENABLED }}
+          OPENLIBRARY_TREND_IND_ENABLED: ${{ vars.OPENLIBRARY_TREND_IND_ENABLED }}
+          OPENLIBRARY_USER_AGENT: ${{ vars.OPENLIBRARY_USER_AGENT }}
+          OPENLIBRARY_TREND_MIN_Z: ${{ vars.OPENLIBRARY_TREND_MIN_Z }}
+          OPENLIBRARY_TREND_RETENTION_DAYS: ${{ vars.OPENLIBRARY_TREND_RETENTION_DAYS }}
+          OPENLIBRARY_REFRESH_INTERVAL_DAYS: ${{ vars.OPENLIBRARY_REFRESH_INTERVAL_DAYS }}
+          OPENLIBRARY_RUN_ALERT_MONTHLY_REQUESTS: ${{ vars.OPENLIBRARY_RUN_ALERT_MONTHLY_REQUESTS }}

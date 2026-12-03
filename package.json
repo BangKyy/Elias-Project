@@ -32,7 +32,12 @@
     "pinterest:dry-run": "node --experimental-strip-types --no-warnings --env-file=.env.local scripts/pinterest-dry-run.mjs",
     "pinterest-verify:oauth": "node scripts/pinterest-verify/oauth.mjs",
     "pinterest-verify:run": "node scripts/pinterest-verify/verify.mjs",
-    "test:pinterest-verify": "node --test scripts/pinterest-verify/verify.test.mjs"
+    "test:pinterest-verify": "node --test scripts/pinterest-verify/verify.test.mjs",
+    "test:openlibrary": "node --experimental-strip-types --no-warnings --test scripts/openlibrary.test.mjs",
+    "openlibrary:smoke": "node --experimental-strip-types --no-warnings --env-file-if-exists=.env.local scripts/ol-smoke.ts",
+    "openlibrary:availability": "node --experimental-strip-types --no-warnings --env-file=.env.local scripts/openlibrary-job.mjs availability",
+    "openlibrary:trend": "node --experimental-strip-types --no-warnings --env-file=.env.local scripts/openlibrary-job.mjs trend",
+    "openlibrary:calibrate": "node --experimental-strip-types --no-warnings --env-file=.env.local scripts/ol-calibrate.ts"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

@@ -126,6 +126,19 @@ export type Insight = {
    */
   openAlexContext?: { line: string; fetchedAt: string };
   /**
+   * One Open Library sentence on some Arts cards: works on a curated topic in
+   * Open Library's catalogue and, with trending on, how many rise and are
+   * active among Open Library users worldwide (../sources/openlibrary/context).
+   * Never Indonesian readers, interest, the book market or quality.
+   * Signed-in users only (BR-4)
+   */
+  openLibraryContext?: { line: string; fetchedAt: string };
+  /**
+   * The same led by the works with an Indonesian edition, shown instead to a
+   * reader whose brand has Local checked (openLibraryLineFor). Never sent to a model
+   */
+  openLibraryIndContext?: { line: string; fetchedAt: string };
+  /**
    * Elias's own weight from a matching Pinterest Trends keyword
    * (../sources/pinterest/context), and one sentence only while
    * PINTEREST_KEYWORDS_IN_CARDS is true. Never a Pinterest keyword otherwise.

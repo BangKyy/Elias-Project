@@ -7,6 +7,7 @@ import { footballEnabled } from '@/lib/sources/footballdata/enabled';
 import { offEnabled } from '@/lib/sources/off/enabled';
 import { hnEnabled } from '@/lib/sources/hn/config';
 import { openAlexEnabled } from '@/lib/sources/openalex/config';
+import { openLibraryEnabled } from '@/lib/sources/openlibrary/config';
 import { STEAM_ATTRIBUTION, steamEnabled } from '@/lib/sources/steam/config';
 import { tmdbEnabled } from '@/lib/sources/tmdb/config';
 import { ContactLink, InstagramLink, List, P, PinterestSource, type LegalSection } from './LegalPage';
@@ -224,6 +225,14 @@ export const termsSections: LegalSection[] = [
             termasuk yang punya penulis dari institusi di Indonesia. Jumlah karya menunjukkan seberapa banyak riset tentang sebuah topik, bukan
             bahwa sesuatu terbukti, efektif, atau diminati audiens di Indonesia. Data hitungan dari OpenAlex (CC0); Elias tidak berafiliasi dengan
             OpenAlex.
+          </P>
+        )}
+        {openLibraryEnabled() && (
+          <P>
+            Sebagian tren seni memuat jumlah karya tentang topiknya di katalog Open Library, termasuk yang punya edisi berbahasa Indonesia, dan
+            jumlah karya yang aktivitasnya naik atau aktif di antara pengguna Open Library di seluruh dunia. Angka itu menggambarkan katalog dan
+            aktivitas pengguna Open Library, bukan pembaca, minat, atau pasar buku di Indonesia, dan bukan ukuran kualitas. Hitungan dari Open
+            Library (openlibrary.org), proyek Internet Archive; Elias tidak berafiliasi dengan Open Library atau Internet Archive.
           </P>
         )}
       </>

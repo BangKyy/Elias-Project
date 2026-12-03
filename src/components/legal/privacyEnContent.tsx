@@ -11,6 +11,7 @@ import {
 import { hnEnabled } from '@/lib/sources/hn/config';
 import { pinterestKeywordsInCards } from '@/lib/sources/pinterest/config';
 import { openAlexEnabled } from '@/lib/sources/openalex/config';
+import { openLibraryEnabled } from '@/lib/sources/openlibrary/config';
 import { steamEnabled } from '@/lib/sources/steam/config';
 import { tmdbEnabled } from '@/lib/sources/tmdb/config';
 import { List, P } from './LegalPage';
@@ -123,7 +124,7 @@ const sections: { id: string; title: string; content: ReactNode }[] = [
         </List>
         <P>
           <strong>Public data sources we read for trends</strong> (we send no personal data to them): Google Trends, YouTube, GDELT, Google
-          News, newsdata.io, news publishers, Wikipedia, GitHub, PubMed (Health &amp; Wellness), football-data.org,{tmdbEnabled() ? ' TMDB (films and series),' : ''}{steamEnabled() ? ' Steam (concurrent players of games),' : ''}{hnEnabled() ? ' Hacker News (technology topics),' : ''}{openAlexEnabled() ? ' OpenAlex (counts of scholarly works),' : ''} Open Food Facts, and
+          News, newsdata.io, news publishers, Wikipedia, GitHub, PubMed (Health &amp; Wellness), football-data.org,{tmdbEnabled() ? ' TMDB (films and series),' : ''}{steamEnabled() ? ' Steam (concurrent players of games),' : ''}{hnEnabled() ? ' Hacker News (technology topics),' : ''}{openAlexEnabled() ? ' OpenAlex (counts of scholarly works),' : ''}{openLibraryEnabled() ? ' Open Library (counts of works on arts topics),' : ''} Open Food Facts, and
           {PINTEREST_INTEGRATION_LIVE ? ' the Pinterest Trends API' : ', once its integration is live, the Pinterest Trends API'} (see section
           6).
         </P>

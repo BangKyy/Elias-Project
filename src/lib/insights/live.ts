@@ -11,6 +11,7 @@ import { offContextFor } from '../sources/off/context';
 import { pinterestSignalsFor } from '../sources/pinterest/context';
 import { hnContextFor } from '../sources/hn/context';
 import { openAlexContextFor } from '../sources/openalex/context';
+import { openLibraryContextFor } from '../sources/openlibrary/context';
 import { steamContextFor } from '../sources/steam/context';
 import { tmdbContextFor } from '../sources/tmdb/context';
 import { audienceMarkets, isAudienceMarket, targetMarketLabel } from '../targetMarkets';
@@ -443,7 +444,8 @@ Some health and wellness trends end with a <pubmed> line: how many studies PubMe
 Some football trends end with a <football> line: the competition's next match time (WIB) and the top of its table, from football-data.org. Use it to time content around when attention peaks, with its dates and numbers as written. Never mention odds, betting or score predictions, and never say who will win.
 Some game trends end with a <steam> line: how many people were playing the game at once on Steam, from Elias's own daily counts. Use it to time content, with its numbers as written, always as concurrent players on Steam. It is never total players, sales, what Indonesians play, or another platform, and never explain why it moved.
 Some technology trends end with an <hn> line: how a topic ranks and how many stories it had on Hacker News, a forum of English-speaking developers and founders. Use it to judge how hot the topic is among builders, with its numbers and time windows as written, always naming Hacker News. It is never Indonesian interest, the brand's audience or the market.
-Some education and technology trends end with an <openalex> line: how many scholarly works on OpenAlex match the topic over 12 months against the 12 before, and how many have an author at an Indonesian institution. Publication volume lags public attention: use it only to say a topic has a research base or that researchers are moving toward it, with its numbers and windows as written and always naming OpenAlex. Never write that something is proven, effective or of high quality, never "terbukti", "efektif" or "bukti", and never treat it as Indonesian audience interest.${withPinterest ? `
+Some education and technology trends end with an <openalex> line: how many scholarly works on OpenAlex match the topic over 12 months against the 12 before, and how many have an author at an Indonesian institution. Publication volume lags public attention: use it only to say a topic has a research base or that researchers are moving toward it, with its numbers and windows as written and always naming OpenAlex. Never write that something is proven, effective or of high quality, never "terbukti", "efektif" or "bukti", and never treat it as Indonesian audience interest.
+Some arts trends end with an <openlibrary> line: how many works on the topic Open Library's catalogue holds and how many have an Indonesian edition, and how many show rising activity or are active today among Open Library users worldwide. Use it only to say the topic has a body of books behind it or that it is moving among Open Library users, with its numbers and windows as written and always naming Open Library. It is never Indonesian readers or interest, the book market, sales, popularity or quality.${withPinterest ? `
 ${pinterestRule}` : ''}
 
 ${voiceRules}
@@ -456,7 +458,7 @@ function recommendationsMessage(drafts: Draft[]): string {
 ${drafts
   .map(
     (draft, i) =>
-      `${i + 1}. [${draft.verdict}] ${draft.signal} ${draft.whyItMatters}${draft.offContext ? ` <off>${draft.offContext.line}</off>` : ''}${draft.pubmedContext ? ` <pubmed>${draft.pubmedContext.line}</pubmed>` : ''}${draft.footballContext ? ` <football>${draft.footballContext.line}</football>` : ''}${draft.steamContext ? ` <steam>${draft.steamContext.line}</steam>` : ''}${draft.hnContext ? ` <hn>${draft.hnContext.line}</hn>` : ''}${draft.openAlexContext ? ` <openalex>${draft.openAlexContext.line}</openalex>` : ''}${draft.pinterestSignal?.line ? ` <pinterest>${draft.pinterestSignal.line}</pinterest>` : ''}`,
+      `${i + 1}. [${draft.verdict}] ${draft.signal} ${draft.whyItMatters}${draft.offContext ? ` <off>${draft.offContext.line}</off>` : ''}${draft.pubmedContext ? ` <pubmed>${draft.pubmedContext.line}</pubmed>` : ''}${draft.footballContext ? ` <football>${draft.footballContext.line}</football>` : ''}${draft.steamContext ? ` <steam>${draft.steamContext.line}</steam>` : ''}${draft.hnContext ? ` <hn>${draft.hnContext.line}</hn>` : ''}${draft.openAlexContext ? ` <openalex>${draft.openAlexContext.line}</openalex>` : ''}${draft.openLibraryContext ? ` <openlibrary>${draft.openLibraryContext.line}</openlibrary>` : ''}${draft.pinterestSignal?.line ? ` <pinterest>${draft.pinterestSignal.line}</pinterest>` : ''}`,
   )
   .join('\n')}
 </trends>
@@ -727,7 +729,7 @@ async function generate(date: string): Promise<Generated> {
   // §1.C bar its data in connection with an AI application). Each is off
   // until its SOURCE_*_ENABLED. Steam's line comes from counts stored the
   // evening before, read here only
-  const [off, pubmed, football, pinterest, tmdb, steam, hn, openAlex] = await Promise.all([
+  const [off, pubmed, football, pinterest, tmdb, steam, hn, openAlex, openLibrary] = await Promise.all([
     offContextFor(parsed),
     pubmedContextFor(parsed),
     footballContextFor(parsed),
@@ -736,6 +738,7 @@ async function generate(date: string): Promise<Generated> {
     steamContextFor(parsed),
     hnContextFor(parsed),
     openAlexContextFor(parsed),
+    openLibraryContextFor(parsed),
   ]);
   const drafts = parsed.map((draft, i) => {
     const offContext = off.get(i);
@@ -746,6 +749,9 @@ async function generate(date: string): Promise<Generated> {
     const steamContext = steam.get(i);
     const hnContext = hn.get(i);
     const openAlexContext = openAlex.get(i);
+    // Both leads are stored; the card shows the Indonesian-edition one to a brand with Local checked
+    const openLibraryContext = openLibrary.get(i)?.global ?? undefined;
+    const openLibraryIndContext = openLibrary.get(i)?.ind ?? undefined;
     return {
       ...draft,
       ...(offContext && { offContext }),
@@ -756,6 +762,8 @@ async function generate(date: string): Promise<Generated> {
       ...(steamContext && { steamContext }),
       ...(hnContext && { hnContext }),
       ...(openAlexContext && { openAlexContext }),
+      ...(openLibraryContext && { openLibraryContext }),
+      ...(openLibraryIndContext && { openLibraryIndContext }),
     };
   });
   const perRole = drafts.length ? await Promise.all(roles.map((role) => recommendationsFor(role, drafts))) : [];
@@ -786,6 +794,7 @@ async function generate(date: string): Promise<Generated> {
     `steam lines: ${steam.size}`,
     `hn lines: ${hn.size}`,
     `openalex lines: ${openAlex.size}`,
+    `open library lines: ${openLibrary.size}`,
   );
   return { date, insights, retryAt: 0 };
 }

@@ -96,14 +96,14 @@ async function Beranda({ searchParams, user }: { searchParams: SearchParams; use
   // After the feed, so the first visit of the day reads the charts its cycle just stored
   const trending = await getTrending(feed.date);
   // Guests get Tier-1 sources only (BR-4), without Open Food Facts, PubMed, football,
-  // TMDB, Steam, Hacker News, OpenAlex or Pinterest data: RLS hides stored ones, and today's cards may still carry theirs from memory
+  // TMDB, Steam, Hacker News, OpenAlex, Open Library or Pinterest data: RLS hides stored ones, and today's cards may still carry theirs from memory
   const allCards = flavour
     ? feed.cards
     : feed.cards
         .filter((card) => sources[card.insight.source].tier === 1)
         .map(
           ({
-            insight: { offContext: _offContext, pubmedContext: _pubmedContext, footballContext: _footballContext, tmdbContext: _tmdbContext, steamContext: _steamContext, hnContext: _hnContext, openAlexContext: _openAlexContext, pinterestSignal: _pinterestSignal, ...insight },
+            insight: { offContext: _offContext, pubmedContext: _pubmedContext, footballContext: _footballContext, tmdbContext: _tmdbContext, steamContext: _steamContext, hnContext: _hnContext, openAlexContext: _openAlexContext, openLibraryContext: _openLibraryContext, openLibraryIndContext: _openLibraryIndContext, pinterestSignal: _pinterestSignal, ...insight },
             ...card
           }) => ({ ...card, insight }),
         );
