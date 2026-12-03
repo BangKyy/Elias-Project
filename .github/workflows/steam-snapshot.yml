@@ -15,11 +15,15 @@
 name: Steam snapshot
 
 on:
-  schedule:
-    # 20:00 WIB daily (13:00 UTC); GitHub may start it late, and the hour actually used is stored
-    - cron: '0 13 * * *'
+  # No GitHub schedule: Supabase pg_cron starts this at its old time with
+  # scheduled=true (supabase/migrations/20261207090000_job_triggers.sql), since
+  # GitHub's scheduler ran it hours late or not at all (3 Dec 2026)
   workflow_dispatch:
     inputs:
+      scheduled:
+        description: 'Started by the pg_cron trigger: behave as the old schedule did'
+        type: boolean
+        default: false
       dry_run:
         description: 'Count and print instead of storing'
         type: boolean
@@ -34,7 +38,7 @@ concurrency:
 
 jobs:
   snapshot:
-    if: github.event_name == 'workflow_dispatch' || vars.NEXT_PUBLIC_SUPABASE_URL != ''
+    if: (github.event_name == 'workflow_dispatch' && !inputs.scheduled) || vars.NEXT_PUBLIC_SUPABASE_URL != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -47,7 +51,7 @@ jobs:
       - name: Test the snapshot and the card line
         run: npm run test:steam
       - name: Take the snapshot
-        run: node --experimental-strip-types --no-warnings scripts/steam-snapshot.mjs ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && '--dry-run' || '' }}
+        run: node --experimental-strip-types --no-warnings scripts/steam-snapshot.mjs ${{ (github.event_name == 'workflow_dispatch' && !inputs.scheduled && inputs.dry_run) && '--dry-run' || '' }}
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}

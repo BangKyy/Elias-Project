@@ -12,11 +12,15 @@
 name: Open Food Facts refresh
 
 on:
-  schedule:
-    # 03:00 WIB on the 1st of every month: enrichment changes slowly
-    - cron: '0 20 1 * *'
+  # No GitHub schedule: Supabase pg_cron starts this at its old time with
+  # scheduled=true (supabase/migrations/20261207090000_job_triggers.sql), since
+  # GitHub's scheduler ran it hours late or not at all (3 Dec 2026)
   workflow_dispatch:
     inputs:
+      scheduled:
+        description: 'Started by the pg_cron trigger: behave as the old schedule did'
+        type: boolean
+        default: false
       dry_run:
         description: 'Print the aggregate instead of storing it'
         type: boolean
@@ -31,7 +35,7 @@ concurrency:
 
 jobs:
   refresh:
-    if: github.event_name == 'workflow_dispatch' || vars.SOURCE_OFF_ENABLED == 'true'
+    if: (github.event_name == 'workflow_dispatch' && !inputs.scheduled) || vars.SOURCE_OFF_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -44,7 +48,7 @@ jobs:
       - name: Test the aggregation
         run: npm run test:off
       - name: Refresh the snapshot
-        run: node scripts/off-refresh.mjs ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && '--dry-run' || '' }}
+        run: node scripts/off-refresh.mjs ${{ (github.event_name == 'workflow_dispatch' && !inputs.scheduled && inputs.dry_run) && '--dry-run' || '' }}
         env:
           OFF_USER_AGENT: ${{ vars.OFF_USER_AGENT }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}

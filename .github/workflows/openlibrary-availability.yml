@@ -14,9 +14,15 @@
 name: Open Library availability
 
 on:
-  schedule:
-    - cron: '23 22 * * *'
+  # No GitHub schedule: Supabase pg_cron starts this at its old time with
+  # scheduled=true (supabase/migrations/20261207090000_job_triggers.sql), since
+  # GitHub's scheduler ran it hours late or not at all (3 Dec 2026)
   workflow_dispatch:
+    inputs:
+      scheduled:
+        description: 'Started by the pg_cron trigger: behave as the old schedule did'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -28,7 +34,7 @@ concurrency:
 
 jobs:
   availability:
-    if: github.event_name == 'workflow_dispatch' || (vars.NEXT_PUBLIC_SUPABASE_URL != '' && vars.SOURCE_OPENLIBRARY_ENABLED == 'true')
+    if: (github.event_name == 'workflow_dispatch' && !inputs.scheduled) || (vars.NEXT_PUBLIC_SUPABASE_URL != '' && vars.SOURCE_OPENLIBRARY_ENABLED == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -41,7 +47,7 @@ jobs:
       - name: Test the jobs and the card line
         run: npm run test:openlibrary
       - name: Run the availability job
-        run: node --experimental-strip-types --no-warnings scripts/openlibrary-job.mjs availability ${{ github.event_name == 'workflow_dispatch' && '--manual' || '' }}
+        run: node --experimental-strip-types --no-warnings scripts/openlibrary-job.mjs availability ${{ github.event_name == 'workflow_dispatch' && !inputs.scheduled && '--manual' || '' }}
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
