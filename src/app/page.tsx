@@ -198,7 +198,9 @@ async function Beranda({ searchParams, user }: { searchParams: SearchParams; use
           : scoped && allCards.some(isToday)
             ? <>Hari ini belum ada tren yang cocok untuk brand <strong>{brand?.label}</strong>. Tren di bawah dari hari-hari sebelumnya; tren lain hari ini ada di <strong>Semua</strong>.</>
             : // Today has nothing to add, but the days before still do
-              feed.status === 'unavailable'
+              feed.status === 'elsewhere'
+              ? <>Tren hari ini <strong>hanya dibuat di situs utama Elias</strong> dan tampil di sini begitu tersimpan. Tren di bawah dari hari-hari sebelumnya.</>
+              : feed.status === 'unavailable'
               ? <><strong>Siklus hari ini belum tersedia</strong>, Elias mencoba lagi dalam beberapa menit. Tren di bawah dari hari-hari sebelumnya.</>
               : <>Hari ini <strong>tidak ada pergerakan baru</strong> yang layak ditindaklanjuti. Tren di bawah dari hari-hari sebelumnya.</>;
 
@@ -223,7 +225,7 @@ async function Beranda({ searchParams, user }: { searchParams: SearchParams; use
             as="h1"
             effect="scramble"
             delay={0.25}
-            text={title ? title.text : feed.status === 'unavailable' ? 'Feed hari ini belum tersedia.' : 'Hari ini sepi.'}
+            text={title ? title.text : feed.status === 'ok' ? 'Hari ini sepi.' : 'Feed hari ini belum tersedia.'}
             accent={title ? { words: title.accent, className: 'text-primary' } : undefined}
             className="max-w-[998px] text-display-md font-bold md:text-display-lg laptop:text-display-2xl"
           />
@@ -267,7 +269,11 @@ async function Beranda({ searchParams, user }: { searchParams: SearchParams; use
               </section>
             ))}
           </FeedPages>
-        ) : cards.length ? null : feed.status === 'unavailable' ? (
+        ) : cards.length ? null : feed.status === 'elsewhere' ? (
+          <p data-animate="page-item" className="rounded-xl border border-dashed border-disabled-surface p-4 text-md text-neutral-600 md:p-6">
+            Tren hari ini <strong>hanya dibuat di situs utama Elias</strong> dan tampil di sini begitu tersimpan.
+          </p>
+        ) : feed.status === 'unavailable' ? (
           <CycleUnavailable />
         ) : (
           <QuietDay nextCycle={nextCycle} />

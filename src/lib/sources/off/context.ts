@@ -32,7 +32,7 @@ export async function offContextFor(trends: Trend[]): Promise<Map<number, OffCon
   if (!offEnabled()) return lines;
   const matched = trends.flatMap((trend, i) => {
     if (!trend.brandCategories?.includes('food_beverage')) return [];
-    const candidates = matchEntries(entries, trend.tags, trend.signal);
+    const candidates = matchEntries(entries, trend.tags);
     return candidates.length ? [{ i, candidates }] : [];
   });
   if (!matched.length) return lines;

@@ -22,8 +22,10 @@ import { fetchWikimediaTrends, type WikimediaTrends } from '../wikimedia';
 import { fetchGitHubTrends, repoFacts, techAdjacentCategories, type GitHubTrends } from '../github';
 import { fetchYouTubeTrends, type YouTubeVideo } from '../youtube';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { headers } from 'next/headers';
 import { after } from 'next/server';
 import { orderFeed } from './feed';
+import { cycleGeneration } from './generationGate';
 import { movementFor, readPreviousSnapshot, saveSnapshot, type ChartTrends, type Movement, type PreviousSnapshot } from './snapshots';
 import { captureSearchTrends, recentSearchTrends, type CapturedSearch } from './searchTrends';
 import { readWindow, saveCycle, type StoredCard } from './store';
@@ -843,13 +845,30 @@ async function todaysCards(date: string): Promise<Insight[] | null> {
   return (await state.pending).insights;
 }
 
+const gateLogged = globalThis as typeof globalThis & { eliasGateLogged?: string };
+
+/** Whether the server answering this request may generate today's cycle, logged once a day when it may not. */
+async function mayGenerateHere(date: string): Promise<boolean> {
+  const request = await headers();
+  const gate = cycleGeneration(process.env, request.get('x-forwarded-host') ?? request.get('host'));
+  if (!gate.allowed && gateLogged.eliasGateLogged !== date) {
+    gateLogged.eliasGateLogged = date;
+    console.warn('Daily cycle: not generated here,', gate.reason);
+  }
+  return gate.allowed;
+}
+
 export type Feed = {
   /** Today in WIB (ISO date) */
   date: string;
   /** Cycle time in WIB, "HH:MM" */
   time: string;
-  /** Today's cycle only: "unavailable" when the sources or the model failed, not a quiet day */
-  status: 'ok' | 'unavailable';
+  /**
+   * Today's cycle only: "unavailable" when the sources or the model failed, not a
+   * quiet day; "elsewhere" when this server may not generate it (./generationGate)
+   * and production hasn't saved it yet
+   */
+  status: 'ok' | 'unavailable' | 'elsewhere';
   /** Today and the 4 days before, newest day first */
   cards: StoredCard[];
 };
@@ -872,9 +891,14 @@ export async function getRecentFeed(
   const older = stored.cards.filter((card) => card.cycleDate !== date);
 
   let today: Insight[] | null;
+  let elsewhere = false;
   if (quiet) today = [];
   else if (stored.cycleDates.has(date)) {
     today = stored.cards.filter((card) => card.cycleDate === date).map((card) => card.insight);
+  } else if (!(await mayGenerateHere(date))) {
+    // An old deployment or a local server: show the stored days, never write today's
+    today = null;
+    elsewhere = true;
   } else {
     today = await todaysCards(date);
     // Saved here rather than right after generating, so a cycle generated
@@ -886,7 +910,7 @@ export async function getRecentFeed(
   return {
     date,
     time,
-    status: today ? 'ok' : 'unavailable',
+    status: today ? 'ok' : elsewhere ? 'elsewhere' : 'unavailable',
     cards: orderFeed([...todayCards, ...older]),
   };
 }

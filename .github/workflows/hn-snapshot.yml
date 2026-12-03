@@ -1,4 +1,4 @@
-# Hacker News snapshot (docs/MVP.md, Hacker News). Every 6 hours: the front
+# Hacker News snapshot (docs/MVP.md, Hacker News). 04:30 WIB daily: the front
 # page and each watchlist topic's story counts, stored in source_hn for the
 # day's Technology cards. HN needs no key. While SOURCE_HN_ENABLED isn't
 # "true" a run sends no request.

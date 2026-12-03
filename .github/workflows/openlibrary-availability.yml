@@ -1,4 +1,4 @@
-# Open Library availability (docs/MVP.md, Open Library): 05:23 WIB daily; the job counts only topics older than OPENLIBRARY_REFRESH_INTERVAL_DAYS (30), so most runs send nothing.
+# Open Library availability (docs/MVP.md, Open Library): 04:30 WIB daily; the job counts only topics older than OPENLIBRARY_REFRESH_INTERVAL_DAYS (30), so most runs send nothing.
 # Off the hour, since GitHub starts on-the-hour schedules late. Scheduled runs
 # do nothing while vars.SOURCE_OPENLIBRARY_ENABLED isn't "true"; a manual run
 # (Run workflow) always runs, which is how the 7-day calibration is done with

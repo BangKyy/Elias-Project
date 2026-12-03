@@ -1,4 +1,4 @@
-# OpenAlex refresh (docs/MVP.md, OpenAlex). Daily at 04:00 WIB; each run
+# OpenAlex refresh (docs/MVP.md, OpenAlex). Daily at 04:30 WIB; each run
 # counts only the topics older than OPENALEX_REFRESH_INTERVAL_DAYS (7), so a
 # run cut short by the budget or a new account's pacing resumes the next day.
 # While SOURCE_OPENALEX_ENABLED isn't "true" a run sends no request. A refused

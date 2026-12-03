@@ -67,8 +67,14 @@ test('the line carries its sample size and names Open Food Facts', () => {
 });
 
 test('trends match the watchlist on whole words only', () => {
-  assert.deepEqual(matchEntries([labelEntry, gradeEntry], ['teh tarik', 'minuman'], 'Video teh tarik naik').map((e) => e.id), ['t']);
-  assert.deepEqual(matchEntries([labelEntry], ['tehnik'], 'Tehnik editing baru'), []);
+  assert.deepEqual(matchEntries([labelEntry, gradeEntry], ['teh tarik', 'minuman']).map((e) => e.id), ['t']);
+  assert.deepEqual(matchEntries([labelEntry], ['tehnik']), []);
   // Watchlist order is kept, so a broader entry can take over when the first has no line
-  assert.deepEqual(matchEntries([gradeEntry, labelEntry], ['teh', 'camilan'], '').map((e) => e.id), ['g', 't']);
+  assert.deepEqual(matchEntries([gradeEntry, labelEntry], ['teh', 'camilan']).map((e) => e.id), ['g', 't']);
+  // Tags only: a product named in the claim but not in a tag gives no line (the 25 Nov 2026 dairy line on a cooking trend)
+  assert.deepEqual(matchEntries([labelEntry, gradeEntry], ['kreasi masak', 'resep']), []);
+  // Words of different tags never join into a phrase
+  const phrase = { ...labelEntry, id: 'p', match: ['teh tarik'] };
+  assert.deepEqual(matchEntries([phrase], ['teh', 'tarik']), []);
+  assert.deepEqual(matchEntries([phrase], ['es teh tarik']).map((e) => e.id), ['p']);
 });

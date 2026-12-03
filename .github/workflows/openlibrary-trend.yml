@@ -1,4 +1,4 @@
-# Open Library trend (docs/MVP.md, Open Library): 06:41 WIB daily (OPENLIBRARY_TREND_SNAPSHOT_INTERVAL_HOURS, 24).
+# Open Library trend (docs/MVP.md, Open Library): 04:30 WIB daily, after the availability job (OPENLIBRARY_TREND_SNAPSHOT_INTERVAL_HOURS, 24).
 # Off the hour, since GitHub starts on-the-hour schedules late. Scheduled runs
 # do nothing while vars.SOURCE_OPENLIBRARY_ENABLED isn't "true"; a manual run
 # (Run workflow) always runs, which is how the 7-day calibration is done with

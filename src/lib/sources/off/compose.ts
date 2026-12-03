@@ -26,13 +26,15 @@ const MIN_LABELLED = 5;
 const percent = (part: number, whole: number) => `${Math.round((part / whole) * 100)}%`;
 
 /**
- * Every entry the trend's tags or claim name, whole words only, in watchlist
- * order: the first that yields a line wins, so a specific entry with too few
- * products falls back to a broader one.
+ * Every entry one of the trend's tags names, whole words within that tag, in
+ * watchlist order: the first that yields a line wins, so a specific entry with
+ * too few products falls back to a broader one. Tags only, never the claim:
+ * a product named in passing ("yoghurt Cimory" in a creative-cooking trend,
+ * 25 Nov 2026) isn't what the trend is about.
  */
-export function matchEntries(entries: OffEntry[], tags: string[], signal: string): OffEntry[] {
-  const text = ` ${[...tags, signal].join(' ').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')} `;
-  return entries.filter((entry) => entry.match.some((word) => text.includes(` ${word.toLowerCase()} `)));
+export function matchEntries(entries: OffEntry[], tags: string[]): OffEntry[] {
+  const texts = tags.map((tag) => ` ${tag.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')} `);
+  return entries.filter((entry) => entry.match.some((word) => texts.some((text) => text.includes(` ${word.toLowerCase()} `))));
 }
 
 /**
