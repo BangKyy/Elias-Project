@@ -134,3 +134,6 @@ export function readPinterestConfig(env: Env): PinterestConfig {
   if (!config.regionSupported) config.problems.push(`PINTEREST_REGION ${region} is not a supported Trends region (API v5.32.0)`);
   return config;
 }
+
+/** Whether trends store and show a Pinterest sentence; the privacy policy's section 6 follows it */
+export const pinterestKeywordsInCards = () => process.env.PINTEREST_KEYWORDS_IN_CARDS === 'true';

@@ -21,7 +21,7 @@ export const LEGAL_CONTACT_EMAIL = 'sumurcreativenextsenta@gmail.com';
  * /cookies and /en/privacy. Change it whenever the Indonesian policy changes,
  * and keep the English page in step
  */
-export const LEGAL_EFFECTIVE_DATE = '2 December 2026';
+export const LEGAL_EFFECTIVE_DATE = '3 December 2026';
 
 /**
  * Whether Elias reads the Pinterest Trends API yet. Until it does, the legal
@@ -29,7 +29,7 @@ export const LEGAL_EFFECTIVE_DATE = '2 December 2026';
  * (BR-5); nothing else in the app names Pinterest. Turn on only once API
  * access is approved and the adapter is live
  */
-export const PINTEREST_INTEGRATION_LIVE = false;
+export const PINTEREST_INTEGRATION_LIVE = true;
 
 export const legalDocs = [
   { href: '/syarat', label: 'Syarat & Ketentuan' },

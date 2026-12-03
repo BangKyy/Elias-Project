@@ -133,4 +133,20 @@ test('trends match a covered competition on whole words, never a currency or ano
   assert.equal(matchCompetition(FOOTBALL_TOPICS, ['euro', 'kurs'], 'Kurs euro melemah'), null);
   assert.equal(matchCompetition(FOOTBALL_TOPICS, ['liga 1', 'persib'], 'Persib juara Liga 1'), null);
   assert.equal(matchCompetition(FOOTBALL_TOPICS, ['liga brasil'], ''), 'BSA');
+  // Another competition under the same name: age groups, club, women's, Asia's, other sports
+  assert.equal(
+    matchCompetition(FOOTBALL_TOPICS, ['piala dunia u17', 'fifa'], 'Piala Dunia U-17 FIFA 2026 dan babak 16 besar jadi kata kunci'),
+    null,
+  );
+  assert.equal(matchCompetition(FOOTBALL_TOPICS, ['timnas'], 'Garuda Muda lolos ke Piala Dunia U 20'), null);
+  assert.equal(matchCompetition(FOOTBALL_TOPICS, ['u17 world cup'], ''), null);
+  assert.equal(matchCompetition(FOOTBALL_TOPICS, ['piala dunia antarklub'], ''), null);
+  assert.equal(matchCompetition(FOOTBALL_TOPICS, ['fifa club world cup'], ''), null);
+  assert.equal(matchCompetition(FOOTBALL_TOPICS, ["women's world cup"], ''), null);
+  assert.equal(matchCompetition(FOOTBALL_TOPICS, ['liga champions asia', 'persib'], ''), null);
+  assert.equal(matchCompetition(FOOTBALL_TOPICS, ['futsal world cup'], ''), null);
+  // A qualified mention doesn't hide a plain one elsewhere
+  assert.equal(matchCompetition(FOOTBALL_TOPICS, ['piala dunia u17', 'piala dunia'], ''), 'WC');
+  assert.equal(matchCompetition(FOOTBALL_TOPICS, ['piala dunia', 'kualifikasi'], 'Kualifikasi Piala Dunia 2030 dimulai'), 'WC');
+  assert.equal(matchCompetition(FOOTBALL_TOPICS, ['liga inggris'], 'Chelsea dan Liverpool di Liga Inggris'), 'PL');
 });

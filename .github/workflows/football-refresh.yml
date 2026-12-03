@@ -15,8 +15,11 @@ name: football-data.org refresh
 
 on:
   schedule:
-    # 03:00 WIB daily, before the first visit generates the day's cards
-    - cron: '0 20 * * *'
+    # 19:17 WIB the evening before. GitHub starts scheduled runs late on this
+    # repository (5 to 20 hours, worst on the hour), so a 03:00 WIB slot often
+    # landed after the first visit had generated the day's cards. Off the hour,
+    # and early enough that even a late run is in before the morning
+    - cron: '17 12 * * *'
   workflow_dispatch:
     inputs:
       dry_run:

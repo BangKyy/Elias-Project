@@ -9,6 +9,7 @@ import {
   PINTEREST_INTEGRATION_LIVE,
 } from '@/lib/legal';
 import { hnEnabled } from '@/lib/sources/hn/config';
+import { pinterestKeywordsInCards } from '@/lib/sources/pinterest/config';
 import { openAlexEnabled } from '@/lib/sources/openalex/config';
 import { steamEnabled } from '@/lib/sources/steam/config';
 import { tmdbEnabled } from '@/lib/sources/tmdb/config';
@@ -155,7 +156,9 @@ const sections: { id: string; title: string; content: ReactNode }[] = [
           </li>
           <li>
             <strong>Storage:</strong> we do not store raw responses from the Pinterest API and we do not build historical datasets from it.
-            Trend information is used to produce the current day&rsquo;s recommendations.
+            {pinterestKeywordsInCards()
+              ? 'For a trend that matches a Pinterest keyword, we keep one weighting score and one sentence written by Elias naming that keyword, its region and its growth against the month before. The sentence is shown on the trend to signed-in users and may be quoted in the role recommendations. No other keyword from Pinterest’s response is stored.'
+              : 'Pinterest keywords are used only transiently while the day’s trends are put together, and are never stored or shown; all we keep is one weighting score per trend.'}
           </li>
           <li>
             <strong>No affiliation:</strong> Elias is not affiliated with, sponsored by, or endorsed by Pinterest. Pinterest is a trademark of

@@ -56,23 +56,30 @@ test('every page with a footer carries the Sumur Creative line, and the main nav
   for (const route of routes) assert.ok(['/', '/arsip', '/chat'].includes(route), route);
 });
 
-test('/privasi and /syarat name Sumur Creative, the contact email and Pinterest as being integrated', async () => {
+test('/privasi and /syarat name Sumur Creative, the contact email and the Pinterest Trends API', async () => {
   for (const path of ['/privasi', '/syarat']) {
     const visible = text((await page(path)).html);
     assert.ok(visible.includes(OPERATOR), `${path}: operator`);
     assert.ok(visible.includes(EMAIL), `${path}: email`);
-    assert.ok(visible.includes('Pinterest Trends API (sedang diintegrasikan; sebelum integrasinya aktif, Elias tidak membaca data apa pun dari Pinterest)'), `${path}: Pinterest`);
+    assert.ok(visible.includes('Pinterest Trends API'), `${path}: Pinterest`);
+    assert.ok(!visible.includes('sedang diintegrasikan'), `${path}: Pinterest still "being integrated"`);
   }
 });
 
-test('while the integration is off, no page says Elias reads Pinterest data, in either language', async () => {
-  const claims = ['Elias memakai Pinterest Trends API', 'Elias uses the Pinterest Trends API'];
-  for (const path of ['/privasi', '/syarat', '/en/privacy']) {
-    const visible = text((await page(path)).html);
-    for (const claim of claims) assert.ok(!visible.includes(claim), `${path}: "${claim}"`);
+// Live since 3 Dec 2026. Section 6 follows PINTEREST_KEYWORDS_IN_CARDS on the server under test:
+// a stored, shown sentence when true, a score only when not; both languages say the same
+test('the integration is live and both languages describe the same Pinterest storage', async () => {
+  const privasi = text((await page('/privasi')).html);
+  const en = text((await page('/en/privacy')).html);
+  assert.ok(privasi.includes('Elias memakai Pinterest Trends API'));
+  assert.ok(en.includes('Elias uses the Pinterest Trends API'));
+  const sentenceStored = privasi.includes('Kalimat itu tampil di tren');
+  assert.equal(en.includes('The sentence is shown on the trend'), sentenceStored, 'the two languages disagree');
+  assert.equal(privasi.includes('tidak disimpan dan tidak ditampilkan'), !sentenceStored);
+  assert.equal(en.includes('never stored or shown'), !sentenceStored);
+  for (const [path, visible] of [['/privasi', privasi], ['/en/privacy', en]]) {
+    assert.ok(!/Sebelum integrasi itu aktif|Until that integration is live/.test(visible), `${path}: still "not live"`);
   }
-  assert.ok(text((await page('/en/privacy')).html).includes('Until that integration is live, Elias reads no data from Pinterest.'));
-  assert.ok(text((await page('/privasi')).html).includes('Sebelum integrasi itu aktif, Elias tidak membaca data apa pun dari Pinterest.'));
 });
 
 test('the Indonesian legal pages keep the voice: no emoji, no exclamation marks', async () => {

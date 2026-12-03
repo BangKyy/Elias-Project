@@ -43,8 +43,13 @@ test('the email, operator, Instagram URL and date are defined once, in the legal
   }
 });
 
-test('Pinterest stays "being integrated": the flag is off', () => {
-  assert.match(read(join(root, legalConfig)), /export const PINTEREST_INTEGRATION_LIVE = false;/);
+// Live since 3 Dec 2026. What section 6 says about storage follows PINTEREST_KEYWORDS_IN_CARDS
+test('Pinterest is live, and the privacy policy describes both keyword settings, following the flag', () => {
+  assert.match(read(join(root, legalConfig)), /export const PINTEREST_INTEGRATION_LIVE = true;/);
+  const id = read(join(root, 'src/components/legal/privacyContent.tsx'));
+  const en = read(join(root, 'src/components/legal/privacyEnContent.tsx'));
+  assert.match(id, /pinterestKeywordsInCards\(\)\s*\?\s*'[^']*Kalimat itu tampil di tren[^']*'\s*:\s*'[^']*tidak disimpan dan tidak ditampilkan/);
+  assert.match(en, /pinterestKeywordsInCards\(\)\s*\?\s*'[^']*The sentence is shown on the trend[^']*'\s*:\s*'[^']*never stored or shown/);
 });
 
 test('nothing in the app links to /en/privacy', () => {

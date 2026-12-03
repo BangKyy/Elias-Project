@@ -5,6 +5,7 @@ import { pubmedEnabled } from '@/lib/sources/evidence/enabled';
 import { footballEnabled } from '@/lib/sources/footballdata/enabled';
 import { offEnabled } from '@/lib/sources/off/enabled';
 import { hnEnabled } from '@/lib/sources/hn/config';
+import { pinterestKeywordsInCards } from '@/lib/sources/pinterest/config';
 import { openAlexEnabled } from '@/lib/sources/openalex/config';
 import { steamEnabled } from '@/lib/sources/steam/config';
 import { tmdbEnabled } from '@/lib/sources/tmdb/config';
@@ -172,7 +173,9 @@ export const privacySections: LegalSection[] = [
           </li>
           <li>
             <strong>Penyimpanan:</strong> Elias tidak menyimpan respons mentah dari Pinterest API dan tidak membangun dataset historis darinya.
-            Informasi tren dipakai untuk menyusun rekomendasi hari itu.
+            {pinterestKeywordsInCards()
+              ? 'Untuk tren yang cocok dengan kata kunci Pinterest, Elias menyimpan satu skor bobot dan satu kalimat buatan Elias yang menyebut kata kunci itu, wilayahnya, dan pertumbuhannya dibanding bulan sebelumnya. Kalimat itu tampil di tren untuk pengguna yang masuk dan bisa dikutip dalam rekomendasi per peran. Kata kunci lain dari respons Pinterest tidak disimpan.'
+              : 'Kata kunci Pinterest hanya dipakai sesaat saat menyusun tren hari itu, lalu tidak disimpan dan tidak ditampilkan; yang disimpan hanya satu skor bobot per tren.'}
           </li>
           <li>
             <strong>Tanpa afiliasi:</strong> Elias tidak berafiliasi dengan, disponsori, atau didukung oleh Pinterest. Pinterest adalah merek
