@@ -283,8 +283,9 @@ test('8. OlQueryError in the trend job stops it, logs query_error, alerts, and t
 test('9. run_log: one row per run, requests equal to responses, correct status counts, no URL, query or topic', async () => {
   const store = memoryStore();
   const fetch = fakeFetch((url, n) => (n === 1 ? json(503, {}) : json(200, search(20))));
-  await runTrendJob(jobDeps({ fetch, store }));
-  await runAvailabilityJob(jobDeps({ fetch: fakeFetch(), store }));
+  // One topic, so the counts below don't depend on the size of the curated map
+  await runTrendJob(jobDeps({ fetch, store, topics: [batik] }));
+  await runAvailabilityJob(jobDeps({ fetch: fakeFetch(), store, topics: [batik] }));
   assert.equal(store.state.runs.length, 2);
   const [trend, availabilityRun] = store.state.runs;
   assert.equal(trend.requests, fetch.calls.length);
@@ -491,6 +492,26 @@ test('topics match an Arts trend on its earliest tag or its claim, never outside
   assert.equal(matchTopic(artsTrend(['pameran'], 'Pameran batik tulis di Yogyakarta'), OPENLIBRARY_TOPICS)?.topicId, 'batik');
   assert.equal(matchTopic({ ...artsTrend(), brandCategories: ['fashion'] }, OPENLIBRARY_TOPICS), null);
   assert.equal(matchTopic(artsTrend(['batikan'], 'Motif batikan'), OPENLIBRARY_TOPICS), null, 'whole words only');
+  assert.equal(matchTopic(artsTrend(['tari saman', 'batik'], 'Tari Saman tampil'), OPENLIBRARY_TOPICS)?.topicId, 'tari', 'the earliest tag wins');
+  assert.equal(matchTopic(artsTrend(['pertunjukan'], 'Pagelaran wayang kulit semalam suntuk'), OPENLIBRARY_TOPICS)?.topicId, 'wayang');
+  assert.equal(matchTopic(artsTrend(['menari'], 'Video menari viral'), OPENLIBRARY_TOPICS), null, '"menari" is not "tari"');
+  assert.equal(matchTopic(artsTrend(['batik dan tenun'], 'Wastra'), OPENLIBRARY_TOPICS), null, 'a tag naming two topics selects none');
+});
+
+test('the curated topic map is well formed: unique ids, no shared names, queries that parse', () => {
+  const ids = OPENLIBRARY_TOPICS.map((t) => t.topicId);
+  assert.equal(new Set(ids).size, ids.length);
+  const names = OPENLIBRARY_TOPICS.flatMap((t) => t.names);
+  assert.equal(new Set(names).size, names.length, 'a name selects one topic');
+  for (const t of OPENLIBRARY_TOPICS) {
+    assert.match(t.topicId, /^[a-z0-9_]+$/);
+    for (const name of t.names) assert.equal(name, name.toLowerCase().trim());
+    // Open Library answers a malformed query with 200 and 0 works (smoke test f), so catch it here
+    assert.equal((t.query.match(/"/g) ?? []).length % 2, 0, `${t.topicId}: balanced quotes`);
+    assert.equal((t.query.match(/\(/g) ?? []).length, (t.query.match(/\)/g) ?? []).length, `${t.topicId}: balanced parentheses`);
+    // Only fields Open Library is known to index; an unknown one answers HTTP 500 (smoke test h)
+    for (const [, field] of t.query.matchAll(/\b([a-z_]+):/g)) assert.ok(['title', 'subject'].includes(field), `${t.topicId}: field ${field}`);
+  }
 });
 
 test('alerts carry only the job and the outcome', () => {

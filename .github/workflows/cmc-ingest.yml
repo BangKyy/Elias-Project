@@ -1,0 +1,63 @@
+# CoinMarketCap daily ingest (docs/MVP.md, CoinMarketCap). One listings
+# request at 04:30 WIB, stored in cmc_derived with Elias's top-100 aggregate,
+# so the cycle's Finance cards can carry a CoinMarketCap line. While
+# vars.SOURCE_CMC_ENABLED isn't "true" a run sends no request. With the flag
+# on and vars.CMC_LICENSE_REF empty the run fails at once (the licence gate).
+# Alerts (auth or plan error, used-up quota, two failed runs in a row, 80% and
+# 100% of the monthly credit cap, no fresh snapshot) fail the run, which
+# emails the owner. Never prints the key, headers, bodies or values.
+#
+# Repository settings it needs:
+#   secrets.SUPABASE_SECRET_KEY          the project's secret key
+#   secrets.CMC_API_KEY                  the one Basic-plan key, shared by every environment
+#   vars.NEXT_PUBLIC_SUPABASE_URL        the project URL
+#   vars.SOURCE_CMC_ENABLED              "true" to ingest (off: unset or "false")
+#   vars.CMC_LICENSE_REF                 path or reference of CoinMarketCap's written reply
+#   vars.CMC_MONTHLY_CREDIT_CAP          this environment's monthly credit cap (default 500)
+# A repository without vars.NEXT_PUBLIC_SUPABASE_URL (the org repo) skips the schedule.
+
+name: CoinMarketCap ingest
+
+on:
+  # No GitHub schedule: Supabase pg_cron starts this at 04:30 WIB with
+  # scheduled=true (supabase/migrations/20261209090000_coinmarketcap.sql)
+  workflow_dispatch:
+    inputs:
+      scheduled:
+        description: 'Started by the pg_cron trigger: behave as a schedule would'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cmc-ingest
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    if: (github.event_name == 'workflow_dispatch' && !inputs.scheduled) || vars.NEXT_PUBLIC_SUPABASE_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Test the adapter, the line and the alerts
+        run: npm run test:cmc
+      - name: Ingest
+        run: node --experimental-strip-types --no-warnings scripts/cmc-job.mjs
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SOURCE_CMC_ENABLED: ${{ vars.SOURCE_CMC_ENABLED }}
+          CMC_API_KEY: ${{ secrets.CMC_API_KEY }}
+          CMC_LICENSE_REF: ${{ vars.CMC_LICENSE_REF }}
+          CMC_MONTHLY_CREDIT_CAP: ${{ vars.CMC_MONTHLY_CREDIT_CAP }}
+          CMC_TOP_N: ${{ vars.CMC_TOP_N }}
+          CMC_SNAPSHOT_RETENTION_DAYS: ${{ vars.CMC_SNAPSHOT_RETENTION_DAYS }}
+          CMC_SNAPSHOT_MAX_AGE_DAYS: ${{ vars.CMC_SNAPSHOT_MAX_AGE_DAYS }}

@@ -1,4 +1,4 @@
-import { Barcode, BookOpenText, Books, ChartLineUp, Clock, Code, FilmSlate, GameController, GraduationCap, LockSimple, SoccerBall } from '@phosphor-icons/react/dist/ssr';
+import { Barcode, BookOpenText, Books, ChartLineUp, Clock, Code, CurrencyCircleDollar, FilmSlate, GameController, GraduationCap, LockSimple, SoccerBall } from '@phosphor-icons/react/dist/ssr';
 import { archetypeDirections } from '@/lib/archetypes';
 import { creativeRoleLabels, type CreativeRole } from '@/lib/creativeRoles';
 import { formatDate } from '@/lib/dates';
@@ -7,6 +7,7 @@ import { cardSources, sources, type Evidence, type Insight } from '@/lib/insight
 import { PINTEREST_INTEGRATION_LIVE } from '@/lib/legal';
 import { readPinterestConfig } from '@/lib/sources/pinterest/config';
 import { pinterestAttribution, pinterestLine } from '@/lib/sources/pinterest/display';
+import { CMC_ATTRIBUTION } from '@/lib/sources/cmc/config';
 import { HN_ATTRIBUTION } from '@/lib/sources/hn/config';
 import { OPENALEX_ATTRIBUTION } from '@/lib/sources/openalex/config';
 import { openLibraryLineFor } from '@/lib/sources/openlibrary/compose';
@@ -146,6 +147,12 @@ export default function InsightCard({ insight, flavour }: { insight: Insight; fl
                 {openLibrary.line}
               </p>
             )}
+            {flavour && insight.cmcContext && (
+              <p className="flex items-start gap-1.5 text-sm text-neutral-700">
+                <CurrencyCircleDollar size={16} aria-hidden className="mt-0.5 shrink-0 text-gray-600" />
+                {insight.cmcContext.line}
+              </p>
+            )}
             {/* Elias's own sentence, only while PINTEREST_KEYWORDS_IN_CARDS kept one and the integration is live */}
             {flavour && pinterestLine(insight, PINTEREST_INTEGRATION_LIVE) && (
               <p className="flex items-start gap-1.5 text-sm text-neutral-700">
@@ -220,6 +227,8 @@ export default function InsightCard({ insight, flavour }: { insight: Insight; fl
                   </a>
                 </p>
               )}
+              {/* Plain text, no CoinMarketCap logo or artwork, only where a CoinMarketCap line is shown (BR-5) */}
+              {flavour && insight.cmcContext && <p className="mt-2.5 text-xs text-gray-600">{CMC_ATTRIBUTION}</p>}
               {/* Plain text, no logo, only where an OpenAlex line is shown (BR-5) */}
               {flavour && insight.openAlexContext && <p className="mt-2.5 text-xs text-gray-600">{OPENALEX_ATTRIBUTION}</p>}
               {/* Plain text, no logo, no endorsement, only where an Open Library line is shown (BR-5) */}

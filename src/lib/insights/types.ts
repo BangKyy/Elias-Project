@@ -139,6 +139,14 @@ export type Insight = {
    */
   openLibraryIndContext?: { line: string; fetchedAt: string };
   /**
+   * One CoinMarketCap sentence on some Finance cards: a crypto asset's USD
+   * price change over 24 hours and 7 days against the top-100 median, from
+   * Elias's own daily snapshot (../sources/cmc/context). Never a price,
+   * prediction, cause or recommendation. Sent to a model only with
+   * CMC_LLM_PROCESSING_ALLOWED. Signed-in users only (BR-4)
+   */
+  cmcContext?: { line: string; fetchedAt: string };
+  /**
    * Elias's own weight from a matching Pinterest Trends keyword
    * (../sources/pinterest/context), and one sentence only while
    * PINTEREST_KEYWORDS_IN_CARDS is true. Never a Pinterest keyword otherwise.

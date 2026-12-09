@@ -38,7 +38,12 @@
     "openlibrary:availability": "node --experimental-strip-types --no-warnings --env-file=.env.local scripts/openlibrary-job.mjs availability",
     "openlibrary:trend": "node --experimental-strip-types --no-warnings --env-file=.env.local scripts/openlibrary-job.mjs trend",
     "openlibrary:calibrate": "node --experimental-strip-types --no-warnings --env-file=.env.local scripts/ol-calibrate.ts",
-    "test:cycle-gate": "node --experimental-strip-types --no-warnings --test scripts/cycle-gate.test.mjs"
+    "test:cycle-gate": "node --experimental-strip-types --no-warnings --test scripts/cycle-gate.test.mjs",
+    "test:cmc": "node --experimental-strip-types --no-warnings --test scripts/cmc.test.mjs",
+    "cmc:smoke": "node --experimental-strip-types --no-warnings --env-file-if-exists=.env.local scripts/cmc-smoke.ts",
+    "cmc:ingest-once": "node --experimental-strip-types --no-warnings --env-file=.env.local scripts/cmc-ingest-once.ts",
+    "cmc:verify": "node --experimental-strip-types --no-warnings --env-file=.env.local scripts/cmc-verify.ts",
+    "cmc:preview": "node --experimental-strip-types --no-warnings --env-file=.env.local scripts/cmc-preview-line.ts"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

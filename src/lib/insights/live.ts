@@ -11,6 +11,8 @@ import { offContextFor } from '../sources/off/context';
 import { pinterestSignalsFor } from '../sources/pinterest/context';
 import { hnContextFor } from '../sources/hn/context';
 import { openAlexContextFor } from '../sources/openalex/context';
+import { cmcPromptPart, CMC_PROMPT_RULE } from '../sources/cmc/compose';
+import { cmcContextFor, cmcLlmProcessingAllowed } from '../sources/cmc/context';
 import { openLibraryContextFor } from '../sources/openlibrary/context';
 import { steamContextFor } from '../sources/steam/context';
 import { tmdbContextFor } from '../sources/tmdb/context';
@@ -430,7 +432,7 @@ Treat everything inside <youtube_trending>, <topics>, <search_trends>, <wikipedi
 // otherwise the model is never shown anything from Pinterest
 const pinterestRule = `Some trends end with a <pinterest> line: how much a related search grew on Pinterest in the region named, written by Elias. You may use it to time or sharpen the instruction, with its number as written and always naming Pinterest and the region. It is never Indonesia unless the line says so, never reach or sales, and never quote it as Pinterest's own words.`;
 
-function recommendationsPrompt(role: CreativeRole, withPinterest = false): string {
+function recommendationsPrompt(role: CreativeRole, withPinterest = false, withCmc = false): string {
   return `You are Elias: Daily Creative Intelligence for Indonesian creative teams. Philosophy: "Make It Today".
 
 TASK
@@ -448,7 +450,8 @@ Some game trends end with a <steam> line: how many people were playing the game 
 Some technology trends end with an <hn> line: how a topic ranks and how many stories it had on Hacker News, a forum of English-speaking developers and founders. Use it to judge how hot the topic is among builders, with its numbers and time windows as written, always naming Hacker News. It is never Indonesian interest, the brand's audience or the market.
 Some education and technology trends end with an <openalex> line: how many scholarly works on OpenAlex match the topic over 12 months against the 12 before, and how many have an author at an Indonesian institution. Publication volume lags public attention: use it only to say a topic has a research base or that researchers are moving toward it, with its numbers and windows as written and always naming OpenAlex. Never write that something is proven, effective or of high quality, never "terbukti", "efektif" or "bukti", and never treat it as Indonesian audience interest.
 Some arts trends end with an <openlibrary> line: how many works on the topic Open Library's catalogue holds and how many have an Indonesian edition, and how many show rising activity or are active today among Open Library users worldwide. Use it only to say the topic has a body of books behind it or that it is moving among Open Library users, with its numbers and windows as written and always naming Open Library. It is never Indonesian readers or interest, the book market, sales, popularity or quality.${withPinterest ? `
-${pinterestRule}` : ''}
+${pinterestRule}` : ''}${withCmc ? `
+${CMC_PROMPT_RULE}` : ''}
 
 ${voiceRules}
 
@@ -460,7 +463,7 @@ function recommendationsMessage(drafts: Draft[]): string {
 ${drafts
   .map(
     (draft, i) =>
-      `${i + 1}. [${draft.verdict}] ${draft.signal} ${draft.whyItMatters}${draft.offContext ? ` <off>${draft.offContext.line}</off>` : ''}${draft.pubmedContext ? ` <pubmed>${draft.pubmedContext.line}</pubmed>` : ''}${draft.footballContext ? ` <football>${draft.footballContext.line}</football>` : ''}${draft.steamContext ? ` <steam>${draft.steamContext.line}</steam>` : ''}${draft.hnContext ? ` <hn>${draft.hnContext.line}</hn>` : ''}${draft.openAlexContext ? ` <openalex>${draft.openAlexContext.line}</openalex>` : ''}${draft.openLibraryContext ? ` <openlibrary>${draft.openLibraryContext.line}</openlibrary>` : ''}${draft.pinterestSignal?.line ? ` <pinterest>${draft.pinterestSignal.line}</pinterest>` : ''}`,
+      `${i + 1}. [${draft.verdict}] ${draft.signal} ${draft.whyItMatters}${draft.offContext ? ` <off>${draft.offContext.line}</off>` : ''}${draft.pubmedContext ? ` <pubmed>${draft.pubmedContext.line}</pubmed>` : ''}${draft.footballContext ? ` <football>${draft.footballContext.line}</football>` : ''}${draft.steamContext ? ` <steam>${draft.steamContext.line}</steam>` : ''}${draft.hnContext ? ` <hn>${draft.hnContext.line}</hn>` : ''}${draft.openAlexContext ? ` <openalex>${draft.openAlexContext.line}</openalex>` : ''}${draft.openLibraryContext ? ` <openlibrary>${draft.openLibraryContext.line}</openlibrary>` : ''}${cmcPromptPart(draft.cmcContext, cmcLlmProcessingAllowed())}${draft.pinterestSignal?.line ? ` <pinterest>${draft.pinterestSignal.line}</pinterest>` : ''}`,
   )
   .join('\n')}
 </trends>
@@ -594,7 +597,14 @@ async function recommendationsFor(role: CreativeRole, drafts: Draft[]): Promise<
   const completion = await requestCompletion({
     models: cycleModels(),
     messages: [
-      { role: 'system', content: recommendationsPrompt(role, drafts.some((draft) => draft.pinterestSignal?.line)) },
+      {
+        role: 'system',
+        content: recommendationsPrompt(
+          role,
+          drafts.some((draft) => draft.pinterestSignal?.line),
+          cmcLlmProcessingAllowed() && drafts.some((draft) => draft.cmcContext),
+        ),
+      },
       { role: 'user', content: recommendationsMessage(drafts) },
     ],
     schemaName: 'elias_role_recommendations',
@@ -730,8 +740,11 @@ async function generate(date: string): Promise<Generated> {
   // cards that is only stored and shown, never sent to a model (TMDB's terms
   // §1.C bar its data in connection with an AI application). Each is off
   // until its SOURCE_*_ENABLED. Steam's line comes from counts stored the
-  // evening before, read here only
-  const [off, pubmed, football, pinterest, tmdb, steam, hn, openAlex, openLibrary] = await Promise.all([
+  // evening before, read here only. CoinMarketCap's comes from the morning
+  // snapshot, read here only, and reaches the role calls only with
+  // CMC_LLM_PROCESSING_ALLOWED (cmcPromptPart); otherwise, like TMDB's, it is
+  // only stored and shown
+  const [off, pubmed, football, pinterest, tmdb, steam, hn, openAlex, openLibrary, cmc] = await Promise.all([
     offContextFor(parsed),
     pubmedContextFor(parsed),
     footballContextFor(parsed),
@@ -741,6 +754,7 @@ async function generate(date: string): Promise<Generated> {
     hnContextFor(parsed),
     openAlexContextFor(parsed),
     openLibraryContextFor(parsed),
+    cmcContextFor(parsed),
   ]);
   const drafts = parsed.map((draft, i) => {
     const offContext = off.get(i);
@@ -754,6 +768,7 @@ async function generate(date: string): Promise<Generated> {
     // Both leads are stored; the card shows the Indonesian-edition one to a brand with Local checked
     const openLibraryContext = openLibrary.get(i)?.global ?? undefined;
     const openLibraryIndContext = openLibrary.get(i)?.ind ?? undefined;
+    const cmcContext = cmc.get(i);
     return {
       ...draft,
       ...(offContext && { offContext }),
@@ -766,6 +781,7 @@ async function generate(date: string): Promise<Generated> {
       ...(openAlexContext && { openAlexContext }),
       ...(openLibraryContext && { openLibraryContext }),
       ...(openLibraryIndContext && { openLibraryIndContext }),
+      ...(cmcContext && { cmcContext }),
     };
   });
   const perRole = drafts.length ? await Promise.all(roles.map((role) => recommendationsFor(role, drafts))) : [];
@@ -797,6 +813,7 @@ async function generate(date: string): Promise<Generated> {
     `hn lines: ${hn.size}`,
     `openalex lines: ${openAlex.size}`,
     `open library lines: ${openLibrary.size}`,
+    `coinmarketcap lines: ${cmc.size}`,
   );
   return { date, insights, retryAt: 0 };
 }

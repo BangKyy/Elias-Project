@@ -287,13 +287,13 @@ Checklist before any Pinterest flag or `PINTEREST_INTEGRATION_LIVE` is turned on
 - [x] `20261130090000_pinterest.sql` applied by the product owner (30 Nov 2026). Checked: anon and authenticated have no use of `pinterest_auth`, can't execute the six `pinterest_token_*` functions and can't write `insight_pinterest`; the service role can; RLS on both tables; the one policy lets signed-in users read
 - [x] OAuth bootstrap completed (30 Nov 2026): token stored encrypted, scope `user_accounts:read`, access until 30 Dec 2026, refresh until 29 Jan 2027. The registered redirect is `http://localhost:8085` without a trailing slash (with one, Pinterest refused it). A Malaysia call with the stored token answered 200
 - [x] Region settled: `ID` rejected live; Malaysia (`MY`) chosen (30 Nov 2026), then the United States (`US`) (2 Dec 2026)
-- [ ] Dry runs on several days show cards actually matching keywords that fit them: Malaysia 0 of 10 (30 Nov 2026); United States 2 of 10 (2 Dec 2026), both weak. The iPhone 17 Pro Max trend matched "iphone christmas wallpaper" through `iphone`, and the baju lebaran trend matched "mens winter fashion" through the generic tag `fashion`, a false match. Fixed the same day: about 80 category and format words of both languages (`fashion`, `pakaian`, `resep`, `kuliner`, `teknologi`, `wallpaper`…) joined the generic-tag stoplist in `adapter.ts`; seasons and occasions (christmas, lebaran) still match. The rerun: 1 of 10, the iPhone one
+- [ ] Dry runs on several days show cards actually matching keywords that fit them: Malaysia 0 of 10 (30 Nov 2026); United States 2 of 10 (2 Dec 2026), both weak. The iPhone 17 Pro Max trend matched "iphone christmas wallpaper" through `iphone`, and the baju lebaran trend matched "mens winter fashion" through the generic tag `fashion`, a false match. Fixed the same day: about 80 category and format words of both languages (`fashion`, `pakaian`, `resep`, `kuliner`, `teknologi`, `wallpaper`…) joined the generic-tag stoplist in `adapter.ts`; seasons and occasions (christmas, lebaran) still match. The rerun: 1 of 10, the iPhone one. Replayed on the stored days 30 Nov to 4 Dec 2026 (4 Dec, United States, read-only): 2 of 50 trends weighted, both on 2 Dec: "marc marquez" +100% on the MotoGP trend (fits) and "iphone christmas wallpaper" on the iPhone 17 Pro Max trend (misleading). With no Indonesia region, US searches rarely meet Indonesian trends
 - [ ] Pinterest support has answered the open point on short-lived caching and on a trending topic appearing inside Elias's stored recommendations. Without a yes, `PINTEREST_KEYWORDS_IN_CARDS` stays false, and privacy section 6 is reworded to "used only transiently, never in stored cards"
 - [ ] Interest map reviewed by the content team
 - [ ] One local cycle with `SOURCE_PINTEREST_ENABLED=true` (runbook step 6): calls logged, `insight_pinterest` holding scores only
 - [x] Legal pages in sync (3 Dec 2026: `PINTEREST_INTEGRATION_LIVE = true`, privacy section 6 says keywords are used only transiently and never stored or shown, effective date 3 December 2026): `PINTEREST_INTEGRATION_LIVE = true` in the same deploy that sets `SOURCE_PINTEREST_ENABLED=true`, with `/privasi`, `/syarat` and `/en/privacy` section 6 matching what the code does, and the effective date moved
 - [x] Fork and Vercel (3 Dec 2026, by the product owner: all three on Vercel production, `PINTEREST_APP_ID` as a plain variable and the other two as secrets on both): secrets `PINTEREST_APP_SECRET`, `PINTEREST_TOKEN_ENCRYPTION_KEY`; vars `PINTEREST_APP_ID`, `SOURCE_PINTEREST_ENABLED`
-- **Switched on, 3 Dec 2026, by the product owner** with the dry-run, Pinterest-support, interest-map and local-cycle items above still open (dry runs matched 2 of 10 trends, both weakly). The same day the product owner set `PINTEREST_KEYWORDS_IN_CARDS=true` on Vercel production, before Pinterest support answered: a weighted trend stores and shows one Pinterest sentence, and the role recommendations may quote it. Privacy section 6 (`/privasi`, `/en/privacy`) follows the flag, so switching it off restores the "score only" wording and hides stored sentences, though recommendations already written keep their quotes. Vercel production: `SOURCE_PINTEREST_ENABLED=true`, `PINTEREST_REGION=US`, `PINTEREST_KEYWORDS_IN_CARDS=true`. Until `PINTEREST_APP_ID`, `PINTEREST_APP_SECRET` and `PINTEREST_TOKEN_ENCRYPTION_KEY` are on Vercel, the config reports them missing and the cycle reads nothing.
+- **Switched on, 3 Dec 2026, by the product owner** with the dry-run, Pinterest-support, interest-map and local-cycle items above still open (dry runs matched 2 of 10 trends, both weakly). The same day the product owner set `PINTEREST_KEYWORDS_IN_CARDS=true` on Vercel production, before Pinterest support answered: a weighted trend stores and shows one Pinterest sentence, and the role recommendations may quote it. Privacy section 6 (`/privasi`, `/en/privacy`) follows the flag, so switching it off restores the "score only" wording and hides stored sentences, though recommendations already written keep their quotes. Vercel production: `SOURCE_PINTEREST_ENABLED=true`, `PINTEREST_REGION=US`, `PINTEREST_KEYWORDS_IN_CARDS=true`. `PINTEREST_APP_ID`, `PINTEREST_APP_SECRET` and `PINTEREST_TOKEN_ENCRYPTION_KEY` are on Vercel production since 3 Dec 2026; without them the config reports them missing and the cycle reads nothing.
 
 ### TMDB (built and switched on 2 Dec 2026)
 
@@ -371,8 +371,8 @@ Checklist before `SOURCE_HN_ENABLED=true`:
 - [x] Response shapes and query syntax checked live (2 Dec 2026, above)
 - [ ] Watchlist reviewed by the content team, each term checked against real titles; tune `HN_MIN_POINTS` and `HN_MIN_TOPIC_HITS` after a few days of snapshots
 - [x] `20261204090000_hacker_news.sql` applied (found applied 2 Dec 2026: both `source_hn` tables, the `link` column, the source check allows `hn`)
-- [ ] Fork: variable `SOURCE_HN_ENABLED=true` (the secret and URL are already there)
-- [ ] Vercel Production: `SOURCE_HN_ENABLED=true`, and `LEGAL_EFFECTIVE_DATE` moved since Syarat and Privasi change
+- [x] Fork: variable `SOURCE_HN_ENABLED=true` (the secret and URL are already there) — set 3 Dec 2026
+- [x] Vercel Production: `SOURCE_HN_ENABLED=true`, and `LEGAL_EFFECTIVE_DATE` moved since Syarat and Privasi change — both 3 Dec 2026
 
 ### OpenAlex (built and switched on 2 Dec 2026)
 
@@ -446,21 +446,95 @@ A context line on Arts cards the cycle already picked: how many works on a curat
 - **The cycle** (`src/lib/sources/openlibrary/context.ts`) only reads the stored counts. An Arts trend (brand category `arts`) matches the topic its earliest tag names, else the one its claim names. `buildOlContext`: availability needs `OPENLIBRARY_MIN_TOTAL` (30), the ind count on its own threshold and never above the global one, and is ignored after twice the refresh interval; activity (only with `SOURCE_OPENLIBRARY_TRENDING_ENABLED=true`) needs a snapshot no older than `OPENLIBRARY_TREND_MAX_AGE_HOURS` (36), not in the future, with at least `OPENLIBRARY_TREND_MIN_ACTIVE` (10) active works, and keeps the rising count only from `OPENLIBRARY_TREND_MIN_RISING` (3). The ind lead holds only when the ind scope has usable activity (or, with trending off, a usable count). These thresholds are Elias's own; the setup document's weren't available.
 - **Line**, composed in code, number first, "sekitar" when Open Library said a total is an estimate: "7 karya tentang batik naik aktivitasnya di antara pengguna Open Library dibanding pekan sebelumnya; 42 karya tentang batik aktif di antara pengguna Open Library hari ini. 990 karya tentang batik tercatat di katalog Open Library, 278 di antaranya punya edisi berbahasa Indonesia." The ind lead says "pengguna Open Library (pengguna global)". "naik" only for the rising count; availability never says naik, tren, populer or banyak dibaca. The role calls get the global line with a rule: never Indonesian readers or interest, the market, sales, popularity or quality.
 - **Card.** The line under "Mengapa penting" and, under the sources, "Hitungan dari Open Library (openlibrary.org), proyek Internet Archive. Sinyal aktivitas berasal dari pengguna Open Library di seluruh dunia." Plain text, no logo; signed-in users only. Syarat, Privasi and `/en/privacy` name Open Library only while enabled.
-- **Topics** (`src/lib/sources/openlibrary/topics.ts`): one example entry, batik. The content team adds real Arts topics, each query tried on openlibrary.org first; reuse the ids if Europeana is added.
+- **Topics** (`src/lib/sources/openlibrary/topics.ts`, 9 since 9 Dec 2026; batik alone before): batik, wayang, gamelan dan karawitan, tenun dan songket, seni tari, seni lukis, puisi, kaligrafi, manga. Each query was tried on openlibrary.org with samples of the works it matches and kept only when they were about the topic; plain words where Indonesian titles carry the topic, `title:` where the word is also a name (Mel Tari). Counts that day (works, with an Indonesian edition): batik 991/278, wayang 877/546, gamelan 291/164, tenun 158/120, tari 1,116/467, seni lukis 423/219, puisi 1,910/1,182, kaligrafi 681/14, manga 15,641/14 (the last two will rarely have an ind lead). Left out: keris (also "Keri's War" and the author Keris Mas), anime and krises (Open Library stems `subject:anime` to "animal" and `subject:krises` to "crisis"), k-pop (22 works by subject, notebooks by keyword), dangdut, keroncong and angklung (under `OPENLIBRARY_MIN_TOTAL`). A test keeps the map well formed: unique ids, no name in two topics, balanced quotes and parentheses (a malformed query answers 0 works, smoke test f), only `title:` and `subject:` fields (an unknown field answers 500, smoke test h). The trend job sends 36 requests a day for 9 topics. Reuse the ids if Europeana is added.
 - **Calibration** (`npm run openlibrary:calibrate`, read-only): for the last 7 days of snapshots, per scope, the share of topic-days passing both activity thresholds, the median rising/active ratio and the `z_min` values, then the rules. The setup document's rules (section 7 item 7) weren't available, so these are Elias's: keep Z where scope global passes on at least half of its topic-days with a median ratio under 0.5 (fewer passing days: lower Z; a ratio of 0.5 or more: raise it); turn `OPENLIBRARY_TREND_IND_ENABLED` off when under 20% of ind topic-days pass.
 - **Env:** `SOURCE_OPENLIBRARY_ENABLED` (false), `SOURCE_OPENLIBRARY_TRENDING_ENABLED` (false), `OPENLIBRARY_TREND_IND_ENABLED` (true), `OPENLIBRARY_BASE`, `OPENLIBRARY_USER_AGENT` (`Elias/1.0 (+https://elias-demo.vercel.app)`), `OPENLIBRARY_MAX_RPS` (1), `OPENLIBRARY_TIMEOUT_MS` (15000), `OPENLIBRARY_MIN_TOTAL` (30), `OPENLIBRARY_REFRESH_INTERVAL_DAYS` (30), `OPENLIBRARY_TREND_MIN_Z` (1), `OPENLIBRARY_TREND_MIN_ACTIVE` (10), `OPENLIBRARY_TREND_MIN_RISING` (3), `OPENLIBRARY_TREND_MAX_AGE_HOURS` (36), `OPENLIBRARY_TREND_SNAPSHOT_INTERVAL_HOURS` (24; the workflow's schedule), `OPENLIBRARY_TREND_RETENTION_DAYS` (30), `OPENLIBRARY_RUN_ALERT_MONTHLY_REQUESTS` (6000). All in `.env.example`; no secret. The jobs read repository secret `SUPABASE_SECRET_KEY` and variables `NEXT_PUBLIC_SUPABASE_URL`, `SOURCE_OPENLIBRARY_ENABLED` and the optional `OPENLIBRARY_*`.
-- **Tests:** `npm run test:openlibrary` (22: the prompt's 20 acceptance criteria plus topic matching and the alert line; fixtures and a fake fetch only, no request reaches Open Library).
+- **Tests:** `npm run test:openlibrary` (23: the prompt's 20 acceptance criteria plus topic matching, the topic map's shape and the alert line; fixtures and a fake fetch only, no request reaches Open Library).
 - **Fit, 3 Dec 2026**: of the 50 trends stored then, none had the Arts category and one carried the `arts` brand tag. Lines will be rare until Elias picks up more arts trends.
 
 Checklist before `SOURCE_OPENLIBRARY_ENABLED=true`:
 - [x] `npm run openlibrary:smoke` run (3 Dec 2026), findings above
-- [ ] `20261206090000_open_library.sql` applied
-- [ ] Real Arts topics in `topics.ts`, each query tried by hand on openlibrary.org
-- [ ] Optional: `OPENLIBRARY_USER_AGENT` with a contact address, set by the product owner
-- [ ] Trend job run daily for 7 days (manual runs on the fork), then `npm run openlibrary:calibrate` and its rules applied (Z, and `OPENLIBRARY_TREND_IND_ENABLED`)
+- [x] `20261206090000_open_library.sql` applied (3 Dec 2026; the jobs have written to it daily since)
+- [x] Real Arts topics in `topics.ts`, each query tried by hand on openlibrary.org (9 Dec 2026, see Topics); the content team may still add or change some
+- [x] Optional: `OPENLIBRARY_USER_AGENT` with a contact address, set by the product owner (fork variable, 3 Dec 2026)
+- [ ] Trend job run daily for 7 days, then `npm run openlibrary:calibrate` and its rules applied (Z, and `OPENLIBRARY_TREND_IND_ENABLED`). Scheduled runs since 4 Dec 2026, so batik has 7 days on 10 Dec; the 8 topics added 9 Dec reach 7 days on 16 Dec, so a second calibration then covers them
 - [ ] Indonesian-edition check: a few topics' `language:ind` counts compared by hand with what openlibrary.org shows
-- [ ] Flags per environment: Vercel Production `SOURCE_OPENLIBRARY_ENABLED` (and `SOURCE_OPENLIBRARY_TRENDING_ENABLED` after calibration); fork variable `SOURCE_OPENLIBRARY_ENABLED` for the schedule
+- [x] Flags per environment: Vercel Production `SOURCE_OPENLIBRARY_ENABLED` and fork variable `SOURCE_OPENLIBRARY_ENABLED`, both 3 Dec 2026. `SOURCE_OPENLIBRARY_TRENDING_ENABLED` was set the same day on both, before calibration, so activity numbers can already show under the uncalibrated Z of 1
 - Deferred by the product owner, not part of this checklist: any permission request to Internet Archive or Open Library
+
+### CoinMarketCap (built 9 Dec 2026; off)
+
+A context line on Finance cards the cycle already picked: a crypto asset's price change in USD over 24 hours and 7 days according to CoinMarketCap, against the median of the top 100 assets, and its rank change over seven days from Elias's own snapshots. It is not a card trigger, a Layer A backup or a `SourceId`, so no picker, filter or coverage claim lists it (BR-5), and it never appears in the guest feed (BR-4). A card with no exact asset match ships without it.
+
+Built from `coinmarketcap-full-claude-code-prompt.en.md` (product owner, 9 Dec 2026). `claude/coinmarketcap-setup.md` and the licence email were not available, so the schema, copy rules and response field names come from the prompt alone. The 18-item checklist in that document's section 7 could not be checked.
+
+- **Client** (`src/lib/sources/cmc/adapter.ts`, the only code that knows CMC's answer):
+  - One `GET /v3/cryptocurrency/listings/latest` per run: `start=1`, `limit=CMC_TOP_N` (200), one convert (USD), sorted by market cap.
+  - The key goes only in the `X-CMC_PRO_API_KEY` header, spaced to `CMC_MAX_RPM`.
+  - Errors:
+    - 401: `SourceAuthError`.
+    - 402 or 403: `SourcePlanError`.
+    - 429 with error_code 1008: waits 60 s and retries once.
+    - 429 with 1009, 1010 or 1011: `SourceQuotaExhausted`, no retry.
+    - 5xx, timeouts and malformed answers: three attempts with backoff.
+  - Parsing:
+    - An answer whose `data` isn't an array is rejected.
+    - `quote` is read as an array (first entry); an asset with an object-shaped quote is skipped.
+    - Percent changes may be null.
+  - Never reads price, market cap, volume, supply, platform, tags or the symbol.
+  - Every field name and the type of error_code stay `TODO(verify)` until INPUT A (the human's `npm run cmc:smoke` output) proves them.
+- **Storage** (`20261209090000_coinmarketcap.sql`, **not yet applied**): schema `cmc_derived`, server only, never joined with another schema.
+  - `snapshot`: date, cmc_id, name, slug, rank and the two USD percent changes.
+  - `market_aggregate`: Elias's median 24h/7d and advancers/decliners over the top 100, ignoring nulls.
+  - `fetch_run`: environment, status, credit_count.
+  - `asset_alias`: empty, TODO(review) for the content team.
+  - Retention: each run deletes days older than `CMC_SNAPSHOT_RETENTION_DAYS` (30), and pg_cron `purge-old-cmc` does the same at 00:15 WIB while the source is off. `cmc_purge_all()` empties the data.
+  - The line is stored in `insight_evidence_context` with source `cmc` (AR-9).
+- **Job** (`scripts/cmc-job.mjs`, `.github/workflows/cmc-ingest.yml`, started by pg_cron `trigger-cmc-ingest` at 04:30 WIB with the other morning jobs):
+  - No request while the fork's `SOURCE_CMC_ENABLED` isn't `true`.
+  - With the flag on and `CMC_LICENSE_REF` or the key empty, the run fails (the licence gate).
+  - Stops before the request once this environment's month-to-date credits reach `CMC_MONTHLY_CREDIT_CAP` (500).
+  - Alerts are `::error` annotations plus a failed run, which GitHub emails to the owner. Alerts fire:
+    - at once on an auth, plan or quota error;
+    - after two failed runs in a row;
+    - at 80% and 100% of the cap;
+    - when no snapshot succeeded within `CMC_SNAPSHOT_MAX_AGE_DAYS` (2).
+  - A failed run never touches the cards (V6).
+- **The cycle** (`src/lib/sources/cmc/context.ts`) only reads `cmc_read_context()`.
+  - **Matching:** a Finance trend (category `Finance` or brand category `finance`) matches by EXACT normalised name, slug or alias.
+    - The earliest tag naming one asset wins, else the claim naming one; a longer name such as "Bitcoin Cash" is masked before "Bitcoin" is checked.
+    - Never the symbol, never fuzzy, never a model.
+    - Names of four characters or fewer, and names on `COMMON_WORD_NAMES` (TODO(review)), need a word from `CRYPTO_CONTEXT_WORDS` beside them (TODO(review); kept in `compose.ts` rather than `src/lib/glossary.ts`, which holds the do-not-translate terms).
+  - **When there is no line:** the snapshot is older than `CMC_SNAPSHOT_MAX_AGE_DAYS`, or both changes are null.
+  - **Rank change:** only with `CMC_MIN_HISTORY_DAYS` (7) of history and the asset present exactly seven days earlier; never "baru masuk".
+- **Line** (`composeCmcLine`), deterministic:
+  - Example: "−3,2% dalam 24 jam dan +5,1% dalam 7 hari: perubahan harga Bitcoin dalam USD menurut CoinMarketCap. Median 100 aset kripto teratas di CoinMarketCap pada periode yang sama: +1,0% dan +4,0%. 2 peringkat lebih tinggi di CoinMarketCap dibanding tujuh hari lalu."
+  - Figures first; no emoji or exclamation mark; never rupiah, an Indonesian exchange, a prediction, a cause, a buy/sell/hold call, a target, a return, promotion or Indonesian popularity (`FORBIDDEN_COPY`). A name that could break these rules is never printed.
+- **LLM switch:**
+  - `CMC_LLM_PROCESSING_ALLOWED` (new, default false): no CMC field enters any prompt. Like TMDB's, the line is only stored and shown.
+  - With true, the role calls get ` <cmc>line</cmc>` and `CMC_PROMPT_RULE` (`cmcPromptPart`).
+- **Licence gate:** `cmcBootProblem` in `next.config.ts` fails the Vercel build when the flag is on and `CMC_LICENSE_REF` is empty on a deployment (`VERCEL_ENV`, `GITHUB_ACTIONS`). A local machine may test without it.
+- **Card:** the line under "Mengapa penting" and, under the sources, "Perubahan harga dari CoinMarketCap (coinmarketcap.com)." Plain text, no logo; signed-in users only.
+  - No Profile "Sumber data" block exists in Elias (source attribution lives on cards and in Syarat), so none was created.
+  - Syarat and Privasi are **not** changed until CMC's written reply confirms Q1 and Q2 (`docs/legal/cmc-terms-applied.md`).
+- **Scripts:**
+  - `npm run cmc:smoke`: the human only; prints field names, types, statuses and credit counts, never values or the key.
+  - `cmc:ingest-once`: local only.
+  - `cmc:verify`: read-only.
+  - `cmc:preview -- "<asset>"`: stored data only.
+  - Each refuses in production and CI where the prompt says so.
+- **Runbook:** `docs/runbooks/cmc-enable.md`. The Basic plan has one key and one 15,000-credit quota for every environment, so each environment has its own cap. "Staging" in Elias means the job collects for eight days with Vercel's flag still off.
+- **Env** (all in `.env.example`, server only): `SOURCE_CMC_ENABLED` (false), `CMC_API_BASE`, `CMC_API_KEY` (secret), `CMC_LICENSE_REF`, `CMC_MAX_RPM` (10), `CMC_TOP_N` (200), `CMC_SNAPSHOT_RETENTION_DAYS` (30), `CMC_MIN_HISTORY_DAYS` (7), `CMC_SNAPSHOT_MAX_AGE_DAYS` (2), `CMC_MONTHLY_CREDIT_CAP` (500), `CMC_LLM_PROCESSING_ALLOWED` (false).
+- **Tests:** `npm run test:cmc` (the prompt's 22; fixtures with synthetic values and a fake fetch, no request reaches CMC).
+
+Checklist before `SOURCE_CMC_ENABLED=true`:
+- [ ] CMC's written reply saved under `docs/legal/` and Q1–Q6 recorded in `docs/legal/cmc-terms-applied.md`; Q1 a clear yes and Q2 "fits", or the source stays off
+- [ ] `npm run cmc:smoke` run by the product owner; its output given to the prompt as INPUT A; `TODO(verify)` items settled (trending must answer 403 on Basic)
+- [ ] `20261209090000_coinmarketcap.sql` applied
+- [ ] Syarat and Privasi list CoinMarketCap (after Q1 and Q2), reviewed legally
+- [ ] Finance brand-safety rule decided by the product owner
+- [ ] `asset_alias`, `COMMON_WORD_NAMES` and `CRYPTO_CONTEXT_WORDS` reviewed by the content team
+- [ ] Eight days of snapshots with Vercel's flag off, `npm run cmc:verify` passing, lines reviewed with `npm run cmc:preview`
 
 ## MVP 5a — Live role-tailored analysis (OpenRouter free tier)
 

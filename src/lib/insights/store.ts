@@ -129,7 +129,8 @@ const STEAM_MIGRATION = '20261203090000_steam.sql';
 const HN_MIGRATION = '20261204090000_hacker_news.sql';
 const OPENALEX_MIGRATION = '20261205090000_openalex.sql';
 const OPENLIBRARY_MIGRATION = '20261206090000_open_library.sql';
-const evidenceSources = ['pubmed', 'footballdata', 'tmdb', 'steam', 'hn', 'openalex', 'openlibrary', 'openlibrary_ind'] as const;
+const CMC_MIGRATION = '20261209090000_coinmarketcap.sql';
+const evidenceSources = ['pubmed', 'footballdata', 'tmdb', 'steam', 'hn', 'openalex', 'openlibrary', 'openlibrary_ind', 'cmc'] as const;
 type EvidenceSource = (typeof evidenceSources)[number];
 
 type EvidenceRow = { insight_id: string; source: string; line: string; fetched_at: string; link?: string | null };
@@ -137,7 +138,7 @@ type EvidenceLine = { line: string; fetchedAt: string; link?: string };
 
 /** The PubMed, football-data.org, TMDB, Steam, Hacker News and OpenAlex lines of these cards, by source; RLS answers guests with none. */
 async function readEvidenceContext(supabase: SupabaseClient, ids: string[]): Promise<Record<EvidenceSource, Map<string, EvidenceLine>>> {
-  const lines = { pubmed: new Map<string, EvidenceLine>(), footballdata: new Map<string, EvidenceLine>(), tmdb: new Map<string, EvidenceLine>(), steam: new Map<string, EvidenceLine>(), hn: new Map<string, EvidenceLine>(), openalex: new Map<string, EvidenceLine>(), openlibrary: new Map<string, EvidenceLine>(), openlibrary_ind: new Map<string, EvidenceLine>() };
+  const lines = { pubmed: new Map<string, EvidenceLine>(), footballdata: new Map<string, EvidenceLine>(), tmdb: new Map<string, EvidenceLine>(), steam: new Map<string, EvidenceLine>(), hn: new Map<string, EvidenceLine>(), openalex: new Map<string, EvidenceLine>(), openlibrary: new Map<string, EvidenceLine>(), openlibrary_ind: new Map<string, EvidenceLine>(), cmc: new Map<string, EvidenceLine>() };
   if (!ids.length) return lines;
   const read = (columns: string) => supabase.from('insight_evidence_context').select(columns).in('insight_id', ids).returns<EvidenceRow[]>();
   let { data, error } = await read('insight_id, source, line, fetched_at, link');
@@ -225,6 +226,7 @@ export async function readWindow(supabase: SupabaseClient, today: string): Promi
       const openAlexContext = evidence.openalex.get(row.id);
       const openLibraryContext = evidence.openlibrary.get(row.id);
       const openLibraryIndContext = evidence.openlibrary_ind.get(row.id);
+      const cmcContext = evidence.cmc.get(row.id);
       const pinterestSignal = pinterest.get(row.id);
       return [
         {
@@ -240,6 +242,7 @@ export async function readWindow(supabase: SupabaseClient, today: string): Promi
             ...(openAlexContext && { openAlexContext }),
             ...(openLibraryContext && { openLibraryContext }),
             ...(openLibraryIndContext && { openLibraryIndContext }),
+            ...(cmcContext && { cmcContext }),
             ...(pinterestSignal && { pinterestSignal }),
           },
         },
@@ -369,6 +372,7 @@ export async function saveCycle(date: string, insights: Insight[]): Promise<void
     { source: 'openalex', key: 'openAlexContext', label: 'OpenAlex', migration: OPENALEX_MIGRATION },
     { source: 'openlibrary', key: 'openLibraryContext', label: 'Open Library', migration: OPENLIBRARY_MIGRATION },
     { source: 'openlibrary_ind', key: 'openLibraryIndContext', label: 'Open Library (Indonesian edition)', migration: OPENLIBRARY_MIGRATION },
+    { source: 'cmc', key: 'cmcContext', label: 'CoinMarketCap', migration: CMC_MIGRATION },
   ] as const;
   for (const { source, key, label, migration } of evidence) {
     const rows = insights.flatMap((insight) => {
