@@ -126,7 +126,7 @@ Later
   - Failure shows "Feed hari ini belum tersedia" (never sample cards) and retries after 10 minutes
   - [x] Store each cycle in `insight_cycles` / `insights` (written with `SUPABASE_SECRET_KEY`; without it today's cycle stays in memory only)
   - [x] Keep 5 days: read policy hides older cycles, pg_cron job `purge-old-insights` deletes them at 00:05 WIB
-  - [ ] Warm the cycle from the cron instead of the first visit (~2.5 min wait) — on hold, see Hosting
+  - [x] Warm the cycle from the cron instead of the first visit (~2.5 min wait): pg_cron at 05:00 and 06:00 WIB since 10 Dec 2026, see Scheduled daily cycle
   - [x] Daily snapshots (`youtube_chart_snapshots`, `src/lib/insights/snapshots.ts`): every chart place saved once per WIB day, compared with the newest earlier day (up to 7 days back); kept 30 days by pg_cron `purge-old-youtube-snapshots`
   - [ ] Not yet seen live: a cycle comparing against a stored day (migration applied 2026-11-04; needs two days of cycles)
 - [x] Explicit no-signal branch feeding the quiet-day state (V6): an empty trend list from the model is a quiet day
@@ -416,6 +416,19 @@ The first visit of the WIB day generates that day's cycle and saves it to the on
 - **Local testing:** `CYCLE_GENERATE_LOCAL=true` in `.env.local` lets a local server generate, which writes to the shared database with local flags; use it only on purpose, and set it back.
 - **Limit:** deployments built before this change don't have the gate. Their unique URLs are behind Vercel's login, so the risk is someone signed in opening one; deleting old deployments in Vercel removes it.
 - **Tests:** `npm run test:cycle-gate` (5).
+
+### Scheduled daily cycle (10 Dec 2026)
+
+Before this, the first visit of the WIB day built that day's trends. A day nobody visited had none: 5 and 8 Dec 2026 are missing from the feed. A missed day can't be built later, because the charts, searches and news it reads are live.
+- **Schedule** (`20261210090000_warm_cycle.sql`, applied 10 Dec 2026): pg_cron `warm-cycle` at 05:00 WIB, after the 04:30 source jobs, and `warm-cycle-retry` at 06:00 WIB. Both run `job_trigger.warm_cycle()`, which POSTs to `https://elias-demo.vercel.app/api/cron/warm-cycle` with `Authorization: Bearer <secret>`. Each call is logged in `job_trigger.dispatch_log` as `warm-cycle`; Elias's answer (202 = started) appears in `job_trigger.dispatch_status`.
+- **Secret:** generated inside the database into Vault as `elias_cron_secret`, never in the repository, a log or chat. The product owner copies it into Vercel Production as `CRON_SECRET` (Sensitive). Until then the route answers 503 and the visit path keeps building the day.
+- **Route** (`src/app/api/cron/warm-cycle/route.ts`, `maxDuration` 300):
+  - Checks the bearer in constant time (`src/lib/cronAuth.ts`), then the cycle generation gate (production domain only).
+  - Answers 202 at once and builds after the response with `warmTodaysCycle()` in `live.ts`.
+  - That function does nothing when the day is stored; otherwise it builds through the same deduped `todaysCards` path a visit uses and saves the day. POST only.
+- **Fallback:** if both calls fail, the first visit still builds the day as before. A failed build is retried by a visit after 10 minutes.
+- **Time budget:** `CYCLE_DEADLINE_MS` 285 s, the trends call 170 s and the role calls 90 s, so the build finishes or fails cleanly before Vercel's 300-second limit (it was 6 min, 210 s and 120 s, which Hobby would have cut off).
+- **Tests:** `npm run test:warm-cycle` (4).
 
 ### Job triggers (3 Dec 2026)
 
@@ -713,8 +726,8 @@ One table, `model_requests`, records every OpenRouter request by kind (`cycle`, 
 Production runs on Vercel Hobby at `https://elias-demo.vercel.app` (project `elias`). Until there is a domain
 or a server, these stay open and are accepted for now:
 
-- [ ] Daily cycle is built by the first visitor of the WIB day (~2.5 min wait), not by a scheduled warm-up
-  - Hobby stops a function at 300 s while `CYCLE_DEADLINE_MS` is 6 min, so a slow cycle can be cut off; lower the deadline below 300 s when the warm-up route is built
+- [x] Daily cycle built on a schedule (10 Dec 2026, see Scheduled daily cycle), not only by the first visitor of the WIB day
+  - `CYCLE_DEADLINE_MS` is 285 s (sources ~20 s, trends call 170 s, role calls 90 s), under Hobby's 300-second function limit
 - [ ] Google Trends is captured only on visits, so quiet hours (mostly night) are missed
 - Plan once unblocked: QStash schedules `POST /api/cron/warm-cycle` daily ~05:00 WIB (`0 22 * * *` UTC) and `POST /api/cron/capture-trends` hourly, both signature-checked like `/api/cron/daily-briefing`, awaiting their work and answering 500 on failure so QStash retries. Vercel Cron on Hobby runs once a day only, so it can't do the hourly capture
   - QStash only needs a public URL, so `elias-demo.vercel.app` would already do; `APP_BASE_URL` must then be that URL, not localhost

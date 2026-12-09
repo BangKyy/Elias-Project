@@ -31,6 +31,7 @@ import { cycleGeneration } from './generationGate';
 import { movementFor, readPreviousSnapshot, saveSnapshot, type ChartTrends, type Movement, type PreviousSnapshot } from './snapshots';
 import { captureSearchTrends, recentSearchTrends, type CapturedSearch } from './searchTrends';
 import { readWindow, saveCycle, type StoredCard } from './store';
+import { createAdminClient } from '../supabase/admin';
 import { topicMembers, topicsOf, type Topic } from './topics';
 import { categorySearches, categorySearchTrends, searchChart } from './youtubeSearch';
 import type { Evidence, Insight, SourceId } from './types';
@@ -55,10 +56,12 @@ const MAX_EVIDENCE = 5;
 // A failed cycle is retried at most this often, so a broken source can't
 // drain the 50-a-day OpenRouter quota one page view at a time
 const RETRY_AFTER_FAILURE_MS = 10 * 60_000;
-// Every call has its own timeout, together under six minutes (sources 10-20s,
-// trends 210s, roles 120s). This cap holds even when one never settles: a
-// cycle hung on 11 Nov 2026 and kept the first visitors waiting for an hour
-const CYCLE_DEADLINE_MS = 6 * 60_000;
+// Every call has its own timeout, together under Vercel Hobby's 300-second
+// function limit (sources 10-20s, trends 170s, roles 90s), so the scheduled
+// warm-up (/api/cron/warm-cycle) and a visit finish or fail cleanly instead of
+// being cut off. This cap holds even when one never settles: a cycle hung on
+// 11 Nov 2026 and kept the first visitors waiting for an hour
+const CYCLE_DEADLINE_MS = 285_000;
 
 // The general chart is mostly music and kids' gaming; category charts carry
 // the signals brands can use. Every chart Indonesia serves, as checked on
@@ -612,7 +615,7 @@ async function recommendationsFor(role: CreativeRole, drafts: Draft[]): Promise<
     // The reply is short, but Nemotron's reasoning counts against this and ran
     // out at 8,000 (10 Nov 2026). Free models bill per request, so headroom is free
     maxTokens: 16_000,
-    timeoutMs: 120_000,
+    timeoutMs: 90_000,
   });
   if (!completion.ok) {
     console.error('Daily cycle: recommendations failed', role, completion.status, completion.error.code);
@@ -712,7 +715,7 @@ async function generate(date: string): Promise<Generated> {
     // Nemotron and ERNIE spent it all and returned nothing (11 Nov 2026). Free
     // models bill per request, so the headroom costs nothing
     maxTokens: 32_000,
-    timeoutMs: 210_000,
+    timeoutMs: 170_000,
   });
   step('trends answered');
   if (!completion.ok) {
@@ -863,6 +866,31 @@ async function todaysCards(date: string): Promise<Insight[] | null> {
 }
 
 const gateLogged = globalThis as typeof globalThis & { eliasGateLogged?: string };
+
+export type WarmResult = 'exists' | 'generated' | 'failed';
+
+/**
+ * The scheduled warm-up (/api/cron/warm-cycle, started by Supabase pg_cron at
+ * 05:00 and 06:00 WIB): builds and saves today's cycle when it isn't stored
+ * yet, so every day has trends even when nobody visits, and the first visitor
+ * doesn't wait. The caller has already checked the generation gate. A failure
+ * leaves the visit path as the fallback.
+ */
+export async function warmTodaysCycle(): Promise<WarmResult> {
+  const date = todayInJakarta();
+  const admin = createAdminClient();
+  if (!admin) {
+    console.error('Warm cycle: SUPABASE_SECRET_KEY is not set');
+    return 'failed';
+  }
+  const { data, error } = await admin.from('insight_cycles').select('cycle_date').eq('cycle_date', date).maybeSingle();
+  if (error) console.warn("Warm cycle: checking for today's cycle failed, generating anyway", error.message);
+  else if (data) return 'exists';
+  const insights = await todaysCards(date);
+  if (!insights) return 'failed';
+  await saveCycle(date, insights);
+  return 'generated';
+}
 
 /** Whether the server answering this request may generate today's cycle, logged once a day when it may not. */
 async function mayGenerateHere(date: string): Promise<boolean> {
